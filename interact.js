@@ -1,7 +1,7 @@
 // The moving, sounding parts of the house: cupboards, switches, taps, piano, train, fire, and how loose things fall.
 import * as THREE from 'three';
-import { box, cyl, ball, join, mx, mz, LEVEL, ROOMS, WALLS, boxes, roomAt, levelOf, surfaces } from './house.js?v=9';
-import spots from './spots.js?v=9';
+import { box, cyl, ball, join, mx, mz, LEVEL, ROOMS, WALLS, boxes, roomAt, levelOf, surfaces } from './house.js?v=10';
+import spots from './spots.js?v=10';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 
@@ -92,6 +92,11 @@ export function makeInteract(C) {
     const place = () => cars.forEach((c, j) => { const p = where(s - j * .212), q = where(s - j * .212 + .02); c.position.copy(p); c.rotation.y = -Math.atan2(q.z - p.z, q.x - p.x); }); place(); list.train = { get v() { return v; }, get s() { return s; }, T };
     steps.push(dt => { T.visible = seenRoom(tr, 0); lamp.visible = v > .02; v += Math.max(-dt * .22, Math.min(dt * .16, goal - v)); if (v < .002) { v = 0; return; } s += v * dt; place(); if (T.visible && (next -= v * dt) < 0) { next = .21; sfx('clack', cars[0].getWorldPosition(V())); } });
   }
+
+  /* ---------- the grate over the window well: lift it and look down at the basement windows ---------- */
+  { let t = 0, goal = 0, n = null; const hole = { x0: -1.74, x1: -.93, z0: .66, z1: 2.94, y0: -2, y1: -9 }; boxes.push(hole);
+    const g = gadget(1, V(-.97, -.255, 1.8), [.72, .07, 2.05], 'Metal grate', () => { goal = goal ? 0 : 1; sfx(goal ? 'drawer' : 'thump', at(g), true); hole.y1 = goal ? 1.2 : -9; }, { touch: false, padAt: V(-.4, 0, 0) });
+    steps.push(dt => { if (!n && real?.out) { n = real.clone('x-grate'); if (n) g.node.add(n); } g.node.visible = !!real?.out?.visible; if (t !== goal) { t += Math.sign(goal - t) * Math.min(Math.abs(goal - t), dt * 1.3); g.node.rotation.z = -1.42 * (t * t * (3 - 2 * t)); } }); list.grate = g; }
 
   /* ---------- cupboards and the refrigerator ---------- */
   const SW = 1.95;

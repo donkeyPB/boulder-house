@@ -1,24 +1,24 @@
 // The realistic and PS3-style looks. Geometry, light and reflections were made in Blender (Cycles) and baked.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeSky } from './sky.js?v=9';
+import { makeSky } from './sky.js?v=10';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const GAIN = { plaster: 1 / .6, wood: 1 / .6, carpet: 1 / .6, fabric: 1 / .6, leather: 1 / .6, paper: 1 / .6, concrete: 1 / .6, tile: 1 / .6, berber: 1 / .6, quilt: 1 / .6, xbrick: 1 / .6, shingle: 1 / .6, lawn: 1 / .6, stone: 1 / .6, snow: 1 / .6, bark: 1 / .6, fence: 1 / .6 };
 const ROUGH = { paint: .6, gloss: .34, metal: .28, porcelain: .1, black: .5, card: .85, needle: .7, mirror: .06 };
 
 export async function loadReal(renderer, progress) {
-  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json?v=9')).json(), RANGE = info.range;
+  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json?v=10')).json(), RANGE = info.range;
   const uLevel = { value: 1 }, uOcc = { value: 1 }, disposables = [];
   const files = ['f0', 'f1', 'f2', 'f3', 'items'], names = Object.entries(info.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean));
   const total = files.length * 4 + names.length + 5 + 30; let done = 0; const tick = k => { done += k; progress?.(done / total); };
   const retry = async f => { for (let k = 0; ; k++) try { return await f(k); } catch (e) { if (k > 1) throw e; await new Promise(r => setTimeout(r, 600)); } };
-  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url + '?v=9'; })); tick(1); };
+  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url + '?v=10'; })); tick(1); };
   // the models travel as text modules, because some hosts won't serve .glb files to every visitor
-  const model = n => retry(async () => { const b = await Promise.all((({'f1': ['f1-a.bin', 'f1-b.bin', 'f1-c.bin'], 'f2': ['f2-a.bin', 'f2-b.bin'], 'ext': ['ext-a.bin', 'ext-b.bin']})[n] || [n + '.glb']).map(f => fetch(base + f + '?v=9').then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); }))); return loader.parseAsync(await new Blob(b).arrayBuffer(), base); });
+  const model = n => retry(async () => { const b = await Promise.all((({'f1': ['f1-a.bin', 'f1-b.bin', 'f1-c.bin'], 'f2': ['f2-a.bin', 'f2-b.bin'], 'ext': ['ext-a.bin', 'ext-b.bin']})[n] || [n + '.glb']).map(f => fetch(base + f + '?v=10').then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); }))); return loader.parseAsync(await new Blob(b).arrayBuffer(), base); });
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   // the garden and the outside walls load alongside; if they fail, the house still opens with its outside doors locked
-  let xinfo = null, xglb = null; const outside = (async () => { try { const x = await (await fetch(base + 'ext.json?v=9')).json(), have = new Set(names), more = Object.entries(x.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean)).filter(n => !have.has(n));
+  let xinfo = null, xglb = null; const outside = (async () => { try { const x = await (await fetch(base + 'ext.json?v=10')).json(), have = new Set(names), more = Object.entries(x.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean)).filter(n => !have.has(n));
     const [g] = await Promise.all([model('ext').then(g => (tick(4), g)), ...more.map(n => img(n, base + '' + n + '.webp')), ...['xlight', 'xhouse', 'xenv'].map(n => img(n, base + n + '.webp'))]); xinfo = x; xglb = g; info.mats = { ...x.mats, ...info.mats }; } catch (e) { console.warn('outside', e); } })();
   const [glbs] = await Promise.all([
     Promise.all(files.map(f => model(f).then(g => (tick(4), g)))),
@@ -73,7 +73,7 @@ export async function loadReal(renderer, progress) {
     if (v.alpha || name === 'needle') { m.alphaTest = name === 'bough' ? .3 : name === 'needle' ? .4 : .5; m.side = THREE.DoubleSide; if (!ps3) { m.alphaToCoverage = true; if (name === 'needle') m.emissive.setRGB(.004, .007, .003); } }
     if (['fabric', 'black', 'porcelain', 'quilt', 'floral', 'tile'].includes(name)) m.side = THREE.DoubleSide;
     if (kind === 'XL') { m.lightMap = tex('xlight', ps3, true, true); m.lightMapIntensity = xinfo.range * Math.PI * 1.3; }
-    if (ext && ['xbrick', 'plaster', 'black', 'fabric'].includes(name)) m.side = THREE.DoubleSide;
+    if (ext) m.side = THREE.DoubleSide;
     if (kind === 'L') { m.lightMap = tex('light' + level, ps3, true, true); m.lightMapIntensity = RANGE * Math.PI; }
     m.onBeforeCompile = s => {
       s.uniforms.uLevel = U; s.uniforms.uOcc = uOcc; if (!flat) boxed(s); const shiny = !ps3 && !ext && SHINY.includes(name); if (kind === 'XL') s.uniforms.uHouse = { value: tex('xhouse', ps3, true, true) }; if (shiny) { s.uniforms.uLamp = uLamp; s.uniforms.uLampI = uLampI; }
@@ -84,7 +84,7 @@ export async function loadReal(renderer, progress) {
         .replace('#include <normal_fragment_maps>', 'vec3 mapN; mapN.xy = packed.xy * 2.0 - 1.0; mapN.z = sqrt( max( .05, 1.0 - dot( mapN.xy, mapN.xy ) ) ); mapN.xy *= normalScale; normal = normalize( tbn * mapN );' + (ps3 ? '' : ' { vec3 nd = fwidth( normal ); roughnessFactor = sqrt( min( 1., roughnessFactor * roughnessFactor + min( .18, dot( nd, nd ) ) ) ); }'));
       if (kind === 'I') f = f.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n irradiance *= uLevel; radiance *= uLevel;');
       if (kind !== 'I') f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-        irradiance = max( ${kind === 'V' || kind === 'XV' ? 'vBaked' : 'lightMapIrradiance'}, vec3( 0. ) ); ${ext ? kind === 'XL' ? `irradiance += vec3( 1.15, .87, .58 ) * texture2D( uHouse, vLightMapUv ).r * uLevel * ${((xinfo?.house || 1) * 1.6 * Math.PI).toFixed(4)};` : '' : 'irradiance *= uLevel / ( 1. + irradiance * max( 0., .3 - uLevel ) * 5. );'} // baked light replaces the room average
+        irradiance = max( ${kind === 'V' || kind === 'XV' ? 'vBaked' : 'lightMapIrradiance'}, vec3( 0. ) ); ${ext ? 'irradiance += vec3( .03, .038, .055 ); ' : ''}${ext ? kind === 'XL' ? `irradiance += vec3( 1.15, .87, .58 ) * texture2D( uHouse, vLightMapUv ).r * uLevel * ${((xinfo?.house || 1) * 1.6 * Math.PI).toFixed(4)};` : '' : 'irradiance *= uLevel / ( 1. + irradiance * max( 0., .3 - uLevel ) * 5. );'} // baked light replaces the room average
         radiance *= clamp( dot( irradiance, vec3( .3, .6, .1 ) ) * ${ext ? '5.' : 'uOcc'}, ${name === 'metal' || name === 'mirror' ? '.5' : ['oak', 'check', 'tile'].includes(name) ? '.3' : '.06'}, 1.2 );${flat ? ' radiance = irradiance * RECIPROCAL_PI;' : ''}`);
       f = f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,'));
       if (shiny) f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>

@@ -1,7 +1,7 @@
 // House layout data and geometry. Original simplified model.
 // Plan units: 22.7 units = 1 metre. x runs east, y runs south.
 import * as THREE from 'three';
-import { outGround, outZone, outSolids, outBoxes } from './outside.js?v=9';
+import { outGround, outZone, outSolids, outBoxes } from './outside.js?v=10';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const U = 22.7;

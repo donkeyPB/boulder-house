@@ -1,6 +1,6 @@
 // Prints, traces and entry points from the record. Positions are approximate; anything you can't carry is marked `fixed`.
 import * as THREE from 'three';
-import { box, cyl, paint, join } from './house.js?v=9';
+import { box, cyl, paint, join } from './house.js?v=10';
 
 const COURT = { name: 'U.S. District Court (N.D. Ga.), 2003 ruling, via Justia', url: 'https://law.justia.com/cases/federal/district-courts/FSupp2/253/1323/2567726/' };
 const AE = { name: 'A&E', url: 'https://www.aetv.com/articles/jonbenet-ramsey-case-evidence' };
@@ -103,10 +103,11 @@ export const items = [
       ['Intruder reading', 'Someone could have carried it out of the basement.'],
       ['The other reading', 'Children’s bats were kept outdoors here, and who this one belonged to has been disputed. It was never shown to be the weapon.'],
       note('Family interviews place it near the pantry door and a downspout. The exact spot is not surveyed.')], sources: [COURT] } },
-  { id: 'ev-well', name: 'Window well and grate', plain: 'Metal grate', level: 1, x: 411.9, y: 540.9, h: -.28, size: [.8, .1, 2.2], fixed: true,
+  { id: 'ev-well', name: 'Window well and grate', plain: 'Edge of the window well', level: 1, x: 400.2, y: 540.9, h: -.29, size: [.13, .09, 2.1], fixed: true,
     build: () => box(.001, .001, .001, 0, 0, 0, 0x444444),
     card: { title: 'Window well and grate', blocks: [
-      ['What it is', 'A brick well below ground with three basement windows, covered by a removable metal grate. The middle window had a broken pane and was open that morning.'],
+      ['What it is', 'A brick well below ground with three basement windows, covered by a removable metal grate. The middle window had a broken pane and was open that morning. Lift the grate to look down at them.'],
+      ['Where it leads', 'Into the train room, not the wine cellar. The wine cellar, where she was found, was a separate room with no windows.'],
       ['Intruder reading', 'Green plants were caught under the grate, as if it had been lifted lately. Leaves and packing foam had been cleared from the middle sill, and foam from here turned up in the basement.'],
       ['The other reading', 'John Ramsey said he had broken that window himself months earlier, when he was locked out. A spider web by the well has been cited as a sign nobody had passed.'],
       note('The well’s place, size and bars follow written descriptions. No clear photo was available to us.')], sources: [COURT, AE, BUSTLE] } },

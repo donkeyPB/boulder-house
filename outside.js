@@ -1,5 +1,5 @@
 // The garden, paths and street edge round the house: where you can walk, and what is underfoot. Metres; x runs east, z runs south.
-import { BOX, LAMP } from './outside-data.js?v=9';
+import { BOX, LAMP } from './outside-data.js?v=10';
 export { LAMP };
 const ramp = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a))), PY = 2.115, P0 = 1.4, P1 = 2.83;
 // height of the ground; the same shape the model was built on (art/ext.py)
@@ -22,8 +22,8 @@ export const outFloor = (x, z) => { // what it sounds like to walk on
 };
 // named places; spot is where the map drops you, yaw which way you face, tag where its label sits on the map
 const Z = (name, spot, yaw, tag) => ({ name, out: true, level: 1, spot, yaw, tag });
-export const ZONES = [Z('Front garden', [18.2, -1.05, -2.1], Math.PI / 2, [15.2, 0]), Z('Back patio', [-5.6, -.3, 7.4], -.75, [-4.4, 6.6]), Z('North side', [9.4, -.3, -8.2], Math.PI / 2 - .25, [2.6, -8.3]), Z('Garage and alley', [-18.6, -.36, -6.6], -Math.PI / 2 - .12, [-14.4, -4.2]), Z('South garden', [13.6, -.3, 11.6], .75, [5, 11.7])];
-export function outZone(x, z) { const y = -z; if (outGround(x, z) === null) return null; return ZONES[x > 11.5 && y > -9 ? 0 : x < -11.5 && y > -.5 ? 3 : y > 3.6 ? 2 : x < .8 ? 1 : 4]; }
+export const ZONES = [Z('Front garden', [18.2, -1.05, -2.1], Math.PI / 2, [15.2, 0]), Z('Back patio', [-5.6, -.3, 7.4], -.75, [-4.4, 6.6]), Z('North side', [9.4, -.3, -8.2], Math.PI / 2 - .25, [2.6, -8.3]), Z('Garage and alley', [-18.6, -.36, -6.6], -Math.PI / 2 - .12, [-14.4, -4.2]), Z('South garden', [13.6, -.3, 11.6], .75, [5, 11.7]), { ...Z('Window well', [-2.45, -.28, 1.8], -Math.PI / 2, [-2.1, 2.7]), pitch: -.75 }];
+export function outZone(x, z) { const y = -z; if (outGround(x, z) === null) return null; if (x > -3.2 && x < -.9 && y > -3.4 && y < -.7) return ZONES[5]; return ZONES[x > 11.5 && y > -9 ? 0 : x < -11.5 && y > -.5 ? 3 : y > 3.6 ? 2 : x < .8 ? 1 : 4]; }
 // walls you can't walk through: [x1, y1, x2, y2]
 const W = [[-16.5, 12.3, 14.4, 12.3], [-16.4, -13.8, 14.4, -13.8], [-16.4, -13.8, -16.4, -.45], [-16.4, -.45, -11.6, -.45], [14.4, 12.3, 22.9, 12.3], [14.4, -13.8, 22.9, -13.8], [22.95, -13.8, 22.95, 12.3], [-20.95, -3, -20.95, 12.3], [-20.95, -3, -16.4, -3], [-20.95, 12.3, -16.5, 12.3],
   [11.7, 1.285, 12.95, 1.285], [11.7, 2.945, 12.95, 2.945], [12.81, 1.145, 12.81, 1.44], [12.81, 2.79, 12.81, 3.085]];

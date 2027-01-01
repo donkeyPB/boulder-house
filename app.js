@@ -1,19 +1,19 @@
 import * as THREE from 'three';
-import { makeSound } from './sound.js?v=9';
+import { makeSound } from './sound.js?v=10';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildHouse, join, box, paint, mx, mz, LEVEL, LEVEL_NAMES, ROOMS, WALL_H, solids, boxes, drawersSpec, ground, surfaces, roomAt, zoneAt, levelOf } from './house.js?v=9';
-import { ZONES, DOORS, LAMP as OUTLAMP, outFloor } from './outside.js?v=9';
-import { makeLooks } from './looks.js?v=9';
-import { loadReal } from './real.js?v=9';
-import { evidence, notebookPages } from './evidence.js?v=9';
-import { makeInteract } from './interact.js?v=9';
-import * as pBase from './props-basement.js?v=9';
-import * as pMain from './props-main.js?v=9';
-import * as pUp from './props-upstairs.js?v=9';
+import { buildHouse, join, box, paint, mx, mz, LEVEL, LEVEL_NAMES, ROOMS, WALL_H, solids, boxes, drawersSpec, ground, surfaces, roomAt, zoneAt, levelOf } from './house.js?v=10';
+import { ZONES, DOORS, LAMP as OUTLAMP, outFloor } from './outside.js?v=10';
+import { makeLooks } from './looks.js?v=10';
+import { loadReal } from './real.js?v=10';
+import { evidence, notebookPages } from './evidence.js?v=10';
+import { makeInteract } from './interact.js?v=10';
+import * as pBase from './props-basement.js?v=10';
+import * as pMain from './props-main.js?v=10';
+import * as pUp from './props-upstairs.js?v=10';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bhd-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bhd-' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
-const opt = Object.assign({ hints: 'full', look: 'real', lights: 'on', turn: 'snap', music: 'on', sound: 'on', comfort: 'high', seat: 'stand' }, store.get('opt2', {}));
+const opt = Object.assign({ hints: 'full', look: 'real', lights: 'on', turn: 'snap', music: 'on', sound: 'on', comfort: 'high', height: 'real', floor: 0 }, store.get('opt2', {}));
 let real = null; // the baked house, once it has loaded
 const found = new Set(store.get('found', []));
 const touch = matchMedia('(pointer:coarse)').matches;
@@ -165,7 +165,7 @@ function clearRun(a, room) { // metres of open floor in a direction, stopping at
     if (segBlocked(pos, new THREE.Vector3(x, pos.y + 1, z))) return inside + (d - inside) * .5;
     if (boxes.some(b => b.y0 < e && b.y1 > e && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)) return inside + (d - inside) * .5; }
   return inside + (9 - inside) * .5; }
-function goTo(room) { if (room.out) { pos.set(...room.spot); pos.y = ground(pos.x, pos.z, pos.y) ?? pos.y; yaw = room.yaw; pitch = .04; if (inVR()) { turnRig(yaw - headYaw()); seatRig(); } return; } pos.copy(room.spot); const p = pos.clone(); push(p, pos.y); if (ground(p.x, p.z, pos.y) !== null) pos.copy(p);
+function goTo(room) { if (room.out) { pos.set(...room.spot); pos.y = ground(pos.x, pos.z, pos.y) ?? pos.y; yaw = room.yaw; pitch = room.pitch ?? .04; if (inVR()) { turnRig(yaw - headYaw()); seatRig(); } return; } pos.copy(room.spot); const p = pos.clone(); push(p, pos.y); if (ground(p.x, p.z, pos.y) !== null) pos.copy(p);
   const FACE = { 'Sunroom': 0, 'Powder room': 2, 'Stair passage': 1, 'Burke’s bath': 0, 'Family bath': 2, 'South bath': 1 }[room.name]; // small rooms: look at the fixtures, not a blank wall
   // face the longest clear view that stays inside the room
   let best = -1; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; let n = 9; for (const o of [-.3, 0, .3]) n = Math.min(n, clearRun(a + o, room)); if (n > best + .05) { best = n; yaw = a; } } if (FACE !== undefined) yaw = FACE * Math.PI / 2; pitch = -.12;
@@ -234,7 +234,7 @@ function bookPanel(page = 0) {
 }
 function optPanel() {
   const pick = (k, list) => list.map(([v, t]) => [t, () => { opt[k] = v; store.set('opt2', opt); applyOpt(); optPanel(); }, opt[k] === v]);
-  openPanel({ title: 'Options', groups: [...(inVR() ? [['Map', [['Open the house map', () => { closePanel(); blink(() => setMap(true)); }]]]] : []), ['Look', pick('look', [['real', 'Realistic'], ['ps3', 'PS3 style']])], ['House lights', pick('lights', [['on', 'On'], ['dim', 'Dim'], ['off', 'Off']])], ['Clues when you’re close', pick('hints', [['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']])], ['Music', pick('music', [['on', 'On'], ['low', 'Low'], ['off', 'Off']])], ['Sounds', pick('sound', [['on', 'On'], ['off', 'Off']])], ['Moving in VR', pick('comfort', [['high', 'Jump (gentlest)'], ['some', 'Walk, dark edges'], ['off', 'Walk freely']])], ['Playing', pick('seat', [['stand', 'Standing'], ['sit', 'Sitting']])], ['Turning in VR', pick('turn', [['snap', 'In steps'], ['smooth', 'Smooth']])], ['Start over', [['Reset everything', () => { reset(); closePanel(); }]]]] });
+  openPanel({ title: 'Options', groups: [...(inVR() ? [['Map', [['Open the house map', () => { closePanel(); blink(() => setMap(true)); }]]]] : []), ['Look', pick('look', [['real', 'Realistic'], ['ps3', 'PS3 style']])], ['House lights', pick('lights', [['on', 'On'], ['dim', 'Dim'], ['off', 'Off']])], ['Clues when you’re close', pick('hints', [['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']])], ['Music', pick('music', [['on', 'On'], ['low', 'Low'], ['off', 'Off']])], ['Sounds', pick('sound', [['on', 'On'], ['off', 'Off']])], ['Moving in VR', pick('comfort', [['high', 'Jump (gentlest)'], ['some', 'Walk, dark edges'], ['off', 'Walk freely']])], ...(inVR() ? [['Your height', [['Check or adjust my height', () => heightPanel()]]]] : []), ['Turning in VR', pick('turn', [['snap', 'In steps'], ['smooth', 'Smooth']])], ['Start over', [['Reset everything', () => { reset(); closePanel(); }]]]] });
 }
 function applyOpt() {
   if (real) { real.setLook(opt.look); renderer.toneMapping = opt.look === 'ps3' ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping; renderer.toneMappingExposure = opt.look === 'ps3' ? .95 : 1.16;
@@ -470,11 +470,26 @@ function comfortPanel() {
   const go = v => [() => { opt.comfort = v; if (v !== 'off') opt.turn = 'snap'; store.set('opt2', opt); closePanel(); vrToast(v === 'high' ? 'Push a stick forward, point, let go to jump there.' : 'Left stick walks. Right stick turns.'); sayT = 6; }];
   openPanel({ title: 'Are you used to VR?', blocks: [['', 'Pick what feels right. You can change it any time in Options. If you feel queasy at all, stop and take the headset off.']], groups: [
     ['You jump from place to place. Gentlest.', [['New to VR', ...go('high'), opt.comfort === 'high']]], ['You walk slowly, and the edges darken.', [['Some practice', ...go('some'), opt.comfort === 'some']]], ['You walk freely.', [['Used to VR', ...go('off'), opt.comfort === 'off']]],
-    ['Playing', [['Standing', () => { opt.seat = 'stand'; store.set('opt2', opt); comfortPanel(); }, opt.seat !== 'sit'], ['Sitting', () => { opt.seat = 'sit'; store.set('opt2', opt); comfortPanel(); }, opt.seat === 'sit']]]] });
+    ['Sitting or standing both work. You see the house from your own height.', [['Check my height', heightPanel]]]] });
 }
 const headPos = () => camera.getWorldPosition(V()), headDir = () => camera.getWorldDirection(V()), headYaw = () => { const d = headDir(); return Math.atan2(-d.x, -d.z); };
 function seatRig() { const h = headPos(); rig.position.x += pos.x - h.x; rig.position.z += pos.z - h.z; rig.position.y = pos.y + seatLift(); rig.updateMatrixWorld(true); }
-const seatLift = () => opt.seat === 'sit' ? .42 : 0; // seated players see the house from standing height
+/* your real height, sitting or standing; a raised view is only for people who ask for it, and only while they really sit */
+let raise = 0, seatedFor = 0, floorFix = 0;
+const headLocal = () => camera.position.y + floorFix + opt.floor; // how high the eyes are above your own floor
+const seatLift = () => floorFix + opt.floor + raise;
+const feet = m => { const i = Math.round(m * 39.37); return `${Math.floor(i / 12)} ft ${i % 12} in`; };
+function heightStep(dt) { // notice sitting down and standing up, and change the view behind a blink
+  const h = headLocal(), sat = h < (raise ? 1.42 : 1.34) && h > .6, want = opt.height === 'raise' && sat, now = performance.now(); if (want === raise > 0) { seatedFor = 0; return; } seatedFor ||= now;
+  if (now - seatedFor > (want ? 700 : 250)) { seatedFor = 0; const to = want ? Math.min(.6, 1.6 - h) : 0; blink(() => { raise = to; seatRig(); }); }
+}
+function checkFloor() { const y = camera.position.y + opt.floor; floorFix = y > 2.1 || y < .5 ? 1.6 - y : 0; if (floorFix) { vrToast('Your headset’s floor looked wrong, so your height was reset.'); sayT = 6; } } // a mis-set floor would leave you floating or sunk
+function heightPanel() {
+  const set = (f, txt) => [txt, () => { f(); store.set('opt2', opt); raise = 0; seatRig(); heightPanel(); }], nudge = d => () => { opt.floor = Math.max(-.6, Math.min(.6, Math.round((opt.floor + d) * 100) / 100)); };
+  openPanel({ title: 'Your height', blocks: [['', `Your eyes are ${feet(headLocal())} above the floor right now. Standing, that should be about 4 inches less than how tall you are.`]], groups: [
+    ['When I sit', [[...set(() => { opt.height = 'real'; }, 'Keep my real height'), opt.height !== 'raise'], [...set(() => { opt.height = 'raise'; }, 'Raise me to standing'), opt.height === 'raise']]],
+    ['If the floor looks too far away or too close', [set(nudge(-.05), 'Lower me'), set(nudge(.05), 'Raise me'), set(() => { opt.floor = 0; floorFix = 0; }, 'Reset')]], ['', [['Done', () => closePanel()]]]] });
+}
 function buzz(h, s, ms) { const a = h.src?.gamepad?.hapticActuators?.[0]; a?.pulse?.(s, ms); }
 function aimArc(h) {
   const p = h.c.getWorldPosition(V()), v = V().set(0, 0, -1).applyQuaternion(h.c.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(6.5), P = [p.clone()]; aim = null;
@@ -510,7 +525,8 @@ function vrStep(dt) {
   if (mode !== 'walk') wallDark = 0;
   if (mode === 'walk') { // physical steps count, unless they go through a wall
     const dx = head.x - pos.x, dz = head.z - pos.z; const m = Math.hypot(dx, dz);
-    if (fresh || m > 1.6) { seatRig(); fresh = false; wallDark = 0; } // just entered or recentred
+    heightStep(dt);
+    if (fresh || m > 1.6) { if (fresh) { raise = 0; checkFloor(); } seatRig(); fresh = false; wallDark = 0; } // just entered or recentred
     else if (m > .002) { walk(dx, dz); // the room never moves because of a real step or lean; leaning into a wall goes dark instead
       const rx = head.x - pos.x, rz = head.z - pos.z, rest = Math.hypot(rx, rz);
       if (rest > .45 && !segBlocked(pos, V().set(head.x, pos.y + 1, head.z))) { const q = V().set(head.x, 0, head.z); push(q, pos.y); const g = ground(q.x, q.z, pos.y); if (g !== null && Math.hypot(q.x - head.x, q.z - head.z) < .05) { pos.set(q.x, g, q.z); } } }
@@ -613,11 +629,12 @@ function throughDoor(d) {
   return [...out];
 }
 // the outside is drawn when you're in it, or when an open door shows it
-function seeOut() { if (!real?.out) return; const zn = zoneNow(), vis = mode === 'walk' && (!!zn || lvl() === 1 && openDoors().some(d => seen.has(d.i))); if (vis !== outVis) { outVis = vis; seenKey = ''; } real.out.visible = vis; if (vis) { const w = new Set(zn ? [0, 1, 2, 3, 4, 5, 6, 7, 8, ...(pos.x > 12 && pos.z < 2 ? [] : [9])] : openDoors().filter(d => seen.has(d.i)).flatMap(d => d.room === 'Vestibule' ? [0, 4, 5] : d.room === 'Pantry hall' ? [1, 6] : [2, 3, 7, 8, 9])); for (const m of real.out.userData.parts) m.visible = w.has(m.userData.sector); } if (vis) { const sky = real.out.userData.sky; sky.position.set(pos.x, 0, pos.z); sky.updateMatrixWorld(true); } scene.background = vis ? NIGHTSKY : NIGHT; }
+function seeOut() { if (!real?.out) return; const zn = zoneNow(), vis = mode === 'walk' && (!!zn || lvl() === 1 && openDoors().some(d => seen.has(d.i))); if (vis !== outVis) { outVis = vis; seenKey = ''; } real.out.visible = vis; if (vis) { const w = new Set(zn ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : openDoors().filter(d => seen.has(d.i)).flatMap(d => d.room === 'Vestibule' ? [0, 4, 5, 6, 7] : d.room === 'Pantry hall' ? [0, 1, 4, 5, 6, 8] : [2, 3, 7, 8, 9])); for (const m of real.out.userData.parts) m.visible = w.has(m.userData.sector); } if (vis) { const sky = real.out.userData.sky; sky.position.set(pos.x, 0, pos.z); sky.updateMatrixWorld(true); } scene.background = vis ? NIGHTSKY : NIGHT; }
 function seeRooms(l, also) {
   const near = [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]].map(([a, b]) => ROOMS.indexOf(roomAt(pos.x + a, pos.z + b, pos.y))).filter(i => i >= 0), cell = l + '_' + Math.round(pos.x * 2) + '_' + Math.round(pos.z * 2), key = cell + '|' + near + '|' + also + openDoors().map(d => d.room) + (Math.abs(pos.y - LEVEL[l]) > .25);
   if (key === seenKey) return; seenKey = key; seen = new Set([...near, ...(real.cells[cell] || near.flatMap(i => real.pvs[i]))]); halos.forEach(h => { h.visible = h.userData.level === 'out' ? !!outVis : h.userData.level === l && (h.userData.room < 0 || seen.has(h.userData.room)); });
   const zn = zoneNow(); if (zn) seen = new Set(openDoors().filter(d => Math.hypot(d.x - pos.x, d.z - pos.z) < 15 && (pos.x - d.x) * d.face[0] + (pos.z - d.z) * d.face[1] > -.6).flatMap(throughDoor));
+  for (const o of doors) { o.rooms ??= [-1, 1].map(s => { const d = o.d, c = Math.cos(d.ang), n = Math.sin(d.ang), a = [d.hinge[0] + c * d.W / 2 - n * .45 * s, d.hinge[2] - n * d.W / 2 - c * .45 * s]; return ROOMS.indexOf(roomAt(a[0], a[1], LEVEL[d.level] + .1)); }); o.node.visible = !zn || o.d.ext || o.rooms.some(i => i >= 0 && seen.has(i)); } // indoors stays indoors
   if (zn) halos.forEach(h => { h.visible = h.userData.level === 'out' || h.userData.level === 1 && seen.has(h.userData.room); });
   const spots = [pos, ...[...seen].filter(i => STAIRS[ROOMS[i].name] && Math.hypot(ROOMS[i].spot.x - pos.x, ROOMS[i].spot.z - pos.z) < 11).map(i => ROOMS[i].spot)];
   const climbing = Math.abs(pos.y - LEVEL[l]) > .25; // from a level floor only the stairwell itself shows; on the stairs you can look into the rooms around it
@@ -702,4 +719,4 @@ $('vr').onclick = async () => {
 };
 applyOpt(); showMapFloor(1); mapFloor = 1; const ready = upgrade();
 renderer.setAnimationLoop(frame);
-Object.assign(window, { renderer, scene, __t: { inspect, ready, get real() { return real; }, pos, items, doors, drawers, walk, ground, goTo, ROOMS, setMap, dropInto, evItems, found, opt, applyOpt, setTorch, solids, boxes, push, get mode() { return mode; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, hands, world, camera, get snd() { return snd; }, get actx() { return actx; }, get mapView() { return { ...mv_, floor: mapFloor, hover: mapHover?.name, sign: mapSign.visible, hot: signHot.length }; }, act, get decals() { return decals; }, doors, drawers, items, get comfort() { return { dark: wallDark, edge: shadeU.edge.value, blink: shadeU.blink.value, panel: panel?.title }; }, closePanel } });
+Object.assign(window, { renderer, scene, __t: { inspect, heightPanel, comfortPanel, ready, get real() { return real; }, pos, items, doors, drawers, walk, ground, goTo, ROOMS, setMap, dropInto, evItems, found, opt, applyOpt, setTorch, solids, boxes, push, get mode() { return mode; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, hands, world, camera, get snd() { return snd; }, get actx() { return actx; }, get mapView() { return { ...mv_, floor: mapFloor, hover: mapHover?.name, sign: mapSign.visible, hot: signHot.length }; }, act, get decals() { return decals; }, doors, drawers, items, get comfort() { return { dark: wallDark, edge: shadeU.edge.value, blink: shadeU.blink.value, panel: panel?.title }; }, closePanel } });
