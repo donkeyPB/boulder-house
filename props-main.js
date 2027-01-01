@@ -1,6 +1,6 @@
 // Main floor: ordinary grabbable items and fixed set dressing. Nothing here is part of the case.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join, mx, mz } from './house.js?v=8';
+import { box, cyl, ball, paint, join, mx, mz } from './house.js?v=9';
 
 const torus = (r, t, x, y, z, col, seg = 16, arc = Math.PI * 2) => paint(new THREE.TorusGeometry(r, t, 6, seg, arc).translate(x, y, z), col);
 const disc = (r, x, y, z, col, n = 12) => paint(new THREE.CircleGeometry(r, n).translate(x, y, z), col);
@@ -88,7 +88,6 @@ export function dress(add) {
   const wreath = () => [torus(.2, .055, 0, 0, .05, 0x2c5a40, 14), torus(.2, .03, 0, 0, .09, 0x3b7049, 14),
     ...[0, 1, 2, 3, 4, 5].map(i => tuft(.022, Math.cos(i * 1.05) * .2, Math.sin(i * 1.05) * .2, .125, 0xb8352f)),
     box(.12, .06, .03, 0, -.21, .12, 0xa3362f), box(.035, .12, .02, -.03, -.28, .115, 0xa3362f), box(.035, .12, .02, .03, -.28, .115, 0xa3362f)];
-  onWall(707, 452, W, 1.55, wreath());
   onWall(553, 500, E, 1.75, wreath()); // on the chimney breast
 
   // curtains: two folded panels and a rod per window

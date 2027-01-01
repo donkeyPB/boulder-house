@@ -1,6 +1,6 @@
 // Prints, traces and entry points from the record. Positions are approximate; anything you can't carry is marked `fixed`.
 import * as THREE from 'three';
-import { box, cyl, paint, join } from './house.js?v=8';
+import { box, cyl, paint, join } from './house.js?v=9';
 
 const COURT = { name: 'U.S. District Court (N.D. Ga.), 2003 ruling, via Justia', url: 'https://law.justia.com/cases/federal/district-courts/FSupp2/253/1323/2567726/' };
 const AE = { name: 'A&E', url: 'https://www.aetv.com/articles/jonbenet-ramsey-case-evidence' };
@@ -83,25 +83,46 @@ export const items = [
       ['Related traces', 'Small pieces of brown paper sack were reported in JonBenét’s bed.'],
       ['What is unsettled', 'This rope was not the cord used in the killing. Who brought it in, and when, was never established.'],
       note('Which guest bedroom, and where in it, are our best guess.')], sources: [COURT, CBS, KDVR] } },
-  { id: 'ev-butler-door', name: 'Door found ajar', plain: 'Back door', level: 1, x: 382, y: 500.6, h: .2, size: [.8, 1.7, .05], fixed: true,
+  { id: 'ev-butler-door', name: 'Door found ajar', plain: 'Back door', level: 1, x: 369.4, y: 500.6, h: 1.1, size: [.1, .3, .05], fixed: true,
     build: () => box(.001, .001, .001, 0, 0, 0, 0x444444),
     card: { title: 'The butler door', blocks: [
       ['What was found', 'The 2003 court opinion says this door, close to the spiral stairs where the ransom note lay, was found ajar that morning. Elsewhere it describes a door from the kitchen, so the exact door is not certain.'],
       ['Other ways in', 'It adds that at least seven windows and one door were found open, and that the alarm was not set.'],
       ['The other reading', 'A police sergeant checked the outside doors and windows and reported no sign of forced entry. A pry mark on a kitchen door was also reported.'],
-      note('This door stands in for the butler door. Its exact place is approximate.')], sources: [COURT, FOX] } },
+      note('This door to the back patio stands in for the butler door. Others place it on the north side, by the pantry. Both open in this model.')], sources: [COURT, FOX] } },
   { id: 'ev-alarm', name: 'Alarm keypad', plain: 'Keypad', level: 1, x: 695, y: 427.1, h: 1.3, size: [.11, .14, .03], fixed: true,
     build: () => join([box(.11, .14, .022, 0, .07, 0, 0xe6e2d6), box(.08, .026, .004, 0, .112, .011, 0x26302a), ...Array.from({ length: 12 }, (_, i) => box(.019, .012, .006, -.026 + i % 3 * .026, .082 - Math.floor(i / 3) * .018, .012, 0xbdb9ac))]),
     card: { title: 'House alarm', blocks: [
       ['What was reported', 'The house had an alarm, but it was not set that night, according to the 2003 court opinion.'],
       ['Why it matters', 'Opening a door or window would not have set anything off.'],
-      note('We don’t know where the keypad was. This one is placed by guess.')], sources: [COURT] } }
+      note('We don’t know where the keypad was. This one is placed by guess.')], sources: [COURT] } },
+  { id: 'ev-bat', name: 'Baseball bat', plain: 'Baseball bat', level: 1, x: 604, y: 357.4, h: -.285, rotY: .5, size: [.86, .07, .07],
+    build: () => join([cyl(.033, .024, .5, 0, 0, 0, 0xb98d5c).rotateZ(Math.PI / 2).translate(-.17, .034, 0), cyl(.024, .013, .32, 0, 0, 0, 0xb98d5c).rotateZ(Math.PI / 2).translate(.24, .034, 0)]), info: 'A baseball bat lying by the wall.',
+    card: { title: 'Baseball bat outside', blocks: [
+      ['What was found', 'A baseball bat on the north side of the house. The 2003 court opinion says it was not owned by the family, and that fibers on it were consistent with the basement carpet.'],
+      ['Intruder reading', 'Someone could have carried it out of the basement.'],
+      ['The other reading', 'Children’s bats were kept outdoors here, and who this one belonged to has been disputed. It was never shown to be the weapon.'],
+      note('Family interviews place it near the pantry door and a downspout. The exact spot is not surveyed.')], sources: [COURT] } },
+  { id: 'ev-well', name: 'Window well and grate', plain: 'Metal grate', level: 1, x: 411.9, y: 540.9, h: -.28, size: [.8, .1, 2.2], fixed: true,
+    build: () => box(.001, .001, .001, 0, 0, 0, 0x444444),
+    card: { title: 'Window well and grate', blocks: [
+      ['What it is', 'A brick well below ground with three basement windows, covered by a removable metal grate. The middle window had a broken pane and was open that morning.'],
+      ['Intruder reading', 'Green plants were caught under the grate, as if it had been lifted lately. Leaves and packing foam had been cleared from the middle sill, and foam from here turned up in the basement.'],
+      ['The other reading', 'John Ramsey said he had broken that window himself months earlier, when he was locked out. A spider web by the well has been cited as a sign nobody had passed.'],
+      note('The well’s place, size and bars follow written descriptions. No clear photo was available to us.')], sources: [COURT, AE, BUSTLE] } },
+  { id: 'ev-frost', name: 'Snow and frost', plain: 'Frosty ground', level: 1, x: 776, y: 533, h: -.43, size: [.5, .06, .5], fixed: true,
+    build: () => box(.001, .001, .001, 0, 0, 0, 0x444444),
+    card: { title: 'No footprints in the snow', blocks: [
+      ['What was reported', 'A police sergeant wrote that he saw no fresh footprints in the snow or in the frost on the grass.'],
+      ['The other reading', 'The snow was old and patchy. The 2003 court opinion says the walkways had none on them, so someone keeping to the walks would leave no prints.'],
+      ['The weather', 'It was about 10 °F before dawn. The moon was nearly full.'],
+      note('Where each patch lay is a guess. The moon is placed where it really stood at midnight; whether clouds covered it is not known to us.')], sources: [COURT, FOX] } }
 ];
 
 export const outside = {
   title: 'Outside',
   blocks: [
-    ['Was it searched?', 'Yes. Police treated the grounds as part of the scene, and several disputed clues come from outside. This model stops at the walls, so they are listed here.'],
+    ['Was it searched?', 'Yes. Police treated the grounds as part of the scene, and several disputed clues come from outside. You can walk out through the front door, the pantry door and the patio door.'],
     ['Snow and frost', 'Sergeant Paul Reichenbach reported no fresh footprints in the snow or in the frost on the grass. Others answer that the walkways were bare. The 2003 court opinion says there was no snow on them, so no footprints would show.'],
     ['Window well', 'Behind the house, under a removable metal grate. Green plants were caught beneath the grate, and leaves and packing foam had been moved on the sill.'],
     ['Baseball bat', 'Found on the north side of the house. Fibers on it were reportedly consistent with the basement carpet. The parents said it wasn’t theirs; whether it belonged to the family has been disputed.'],

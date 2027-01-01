@@ -1,6 +1,7 @@
 // House layout data and geometry. Original simplified model.
 // Plan units: 22.7 units = 1 metre. x runs east, y runs south.
 import * as THREE from 'three';
+import { outGround, outZone, outSolids, outBoxes } from './outside.js?v=9';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const U = 22.7;
@@ -81,9 +82,9 @@ export const WALLS = [
   [ // main
     [181, 300, 403, 300, [[355, 392, 'w']]], [181, 300, 181, 500], [181, 500, 255, 500], [345, 300, 345, 408], [313, 408, 313, 461, [[424, 446, 'd']]], [313, 408, 361, 408],
     [219, 461, 361, 461], [219, 461, 219, 500], [255, 461, 255, 500, [[470, 490, 'd']]], [237, 500, 237, 530], [237, 530, 265, 557], [265, 557, 335, 557, [[275, 325, 'w']]], [335, 557, 361, 530], [361, 461, 361, 530, [[470, 492, 'd']]],
-    [403, 300, 403, 408, [[374, 398, 'o']]], [361, 408, 361, 461, [[424, 446, 'd']]], [403, 408, 403, 503, [[440, 466, 'o']]], [361, 503, 403, 503, [[371, 393, 'X']]],
-    [403, 490, 550, 490, [[405, 423, 'w'], [472, 536, 'o']]], [403, 359, 550, 359, [[440, 510, 'w']]], [403, 415, 550, 415, [[500, 528, 'o']]], [550, 359, 550, 415, [[382, 404, 'd']]], [550, 371, 637, 371],
-    [594, 371, 594, 415, [[383, 404, 'D']]], [637, 371, 637, 415, [[384, 402, 'w']]], [550, 415, 674, 415, [[553, 573, 'o']]], [674, 415, 674, 425], [674, 425, 707, 425], [707, 425, 707, 479, [[441, 463, 'X']]],
+    [403, 300, 403, 408, [[374, 398, 'o']]], [361, 408, 361, 461, [[424, 446, 'd']]], [403, 408, 403, 503, [[440, 466, 'o']]], [361, 503, 403, 503, [[371, 393, 'E']]],
+    [403, 490, 550, 490, [[405, 423, 'w'], [472, 536, 'o']]], [403, 359, 550, 359, [[440, 510, 'w']]], [403, 415, 550, 415, [[500, 528, 'o']]], [550, 359, 550, 415, [[382, 404, 'o']]], [550, 371, 637, 371, [[562, 584, 'E']]],
+    [594, 371, 594, 415, [[383, 404, 'D']]], [637, 371, 637, 415, [[384, 402, 'w']]], [550, 415, 674, 415, [[553, 573, 'o']]], [674, 415, 674, 425], [674, 425, 707, 425], [707, 425, 707, 479, [[441, 463, 'E']]],
     [550, 479, 707, 479, [[612, 652, 'o']]], [674, 425, 674, 479, [[440, 466, 'o']]], [575, 415, 575, 437, [[416, 436, 'D']]],
     [550, 415, 550, 490, [[444, 468, 'd']]], [703, 479, 703, 590, [[500, 570, 'w']]], [550, 490, 550, 590],
     [424, 590, 703, 590, [[492, 518, 'o'], [566, 604, 'o'], [655, 690, 'o']]], [424, 490, 424, 590, [[515, 565, 'w']]], [462, 590, 462, 716, [[620, 690, 'w']]],
@@ -139,18 +140,22 @@ const spiralT = (X, Z) => {
   a = (a - SPIRAL.a0 + 720) % 360;
   return a > SPIRAL.sweep ? null : { t: a / SPIRAL.sweep, r };
 };
+// the bay's cut corners and the slab's north-east corner are outdoors
+const notch = (x, y) => x > 637.5 && y < 414.5 || y > 530 && y < 557.5 && x < 361.5 && (x < 237 + (y - 530) * 1.04 || x > 361 - (y - 530) * .963);
+const indoors = (x, y) => !notch(x, y) && SLABS[1].some(r => inRect(x, y, r));
 // Every walkable height at a point
 export function surfaces(X, Z) {
   const x = X * U + CX, y = Z * U + CY, out = [];
   const sp = spiralT(X, Z);
   if (sp && sp.r > SPIRAL.r0) out.push(SPIRAL.y0 + (SPIRAL.y1 - SPIRAL.y0) * sp.t);
   for (let l = 0; l < 4; l++) {
-    if (!SLABS[l].some(r => inRect(x, y, r))) continue;
+    if (!SLABS[l].some(r => inRect(x, y, r)) || l === 1 && notch(x, y)) continue;
     if (HOLES[l].some(h => h !== SQ && inRect(x, y, h))) continue;
     if (l === 2 && sp) continue;
     if (l === 1 && sp && sp.t > .12 && sp.t < .75) continue;
     out.push(LEVEL[l]);
   }
+  if (!indoors(x, y)) { const g = outGround(X, Z); if (g !== null) out.push(g); }
   for (const p of RAMPS) if (inRect(x, y, p.r)) {
     const t = ((p.ax === 'x' ? x : y) - p.lo) / (p.hi - p.lo);
     out.push(p.y0 + (p.y1 - p.y0) * t);
@@ -169,6 +174,8 @@ export function roomAt(X, Z, y) {
   hits.sort((a, b) => (a.r[2] - a.r[0]) * (a.r[3] - a.r[1]) - (b.r[2] - b.r[0]) * (b.r[3] - b.r[1]));
   return hits[0] || null;
 }
+// the part of the garden you're standing in, or null indoors
+export const zoneAt = (X, Z, y) => y > .9 || y < -1.95 || indoors(X * U + CX, Z * U + CY) ? null : outZone(X, Z);
 export const levelOf = y => { let l = 0; for (let i = 0; i < 4; i++) if (y >= LEVEL[i] - .6) l = i; return l; };
 
 /* ---------- geometry ---------- */
@@ -215,6 +222,7 @@ function plane(r, y, col, down) {
 const roomNear = (l, x, y) => ROOMS.filter(r => r.level === l && inRect(x, y, r.r)).sort((a, b) => (a.r[2] - a.r[0]) - (b.r[2] - b.r[0]))[0];
 
 export function buildHouse() {
+  solids.push(...outSolids); boxes.push(...outBoxes);
   const parts = [[], [], [], []], glass = [[], [], [], []], ceil = [[], [], [], []], doors = [];
   for (let l = 0; l < 4; l++) {
     const Y = LEVEL[l], H = WALL_H[l], P = parts[l];
@@ -280,7 +288,7 @@ export function buildHouse() {
             const s = solid(wA, wB, { door: true });
             const shut = k !== 'd';
             s.off = !shut;
-            doors.push({ level: l, hinge: at(-W / 2 + .03, 0, 0), ang, W: W - .06, shut, fixed: k === 'X', solid: s, col: k === 'X' ? 0x5a2f24 : l === 0 ? 0x8d8270 : 0xe9e4d6 });
+            doors.push({ level: l, hinge: at(-W / 2 + .03, 0, 0), ang, W: W - .06, shut, fixed: k === 'X', ext: k === 'E', solid: s, col: k === 'X' || k === 'E' ? 0x5a2f24 : l === 0 ? 0x8d8270 : 0xe9e4d6 });
           }
         }
       }

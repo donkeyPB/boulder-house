@@ -51,6 +51,7 @@ export function makeSound(ctx) {
     else if (kind === 'wood') { tone(out, 'sine', 150 * j, 62, t, .5, .003, .11); tone(out, 'triangle', 310 * j, 210, t, .13, .002, .05); hiss(out, 'bandpass', 1300 * j, .9, t, .2, .002, .035); tone(out, 'sine', 120 * j, 70, t + .1, .2, .004, .07); hiss(out, 'bandpass', 900 * j, .8, t + .1, .09, .005, .05); if (Math.random() < .07) creak(out, t + .05, .28, .05, 230); }
     else if (kind === 'tile') { tone(out, 'sine', 180 * j, 90, t, .32, .002, .06); hiss(out, 'bandpass', 2600 * j, 1.4, t, .34, .001, .028); hiss(out, 'bandpass', 1900 * j, 1.2, t + .095, .15, .002, .035); }
     else if (kind === 'metal') { tone(out, 'sine', 170 * j, 80, t, .3, .003, .09); for (const f of [412, 689, 1130]) tone(out, 'sine', f * j, f * j, t, .05, .002, .32); hiss(out, 'bandpass', 2200, 1, t, .12, .002, .03); }
+    else if (kind === 'lawn') { tone(out, 'sine', 82 * j, 44, t, .24, .006, .09); for (let i = 0; i < 5; i++) hiss(out, 'bandpass', rnd(1700, 4200), 1.6, t + i * rnd(.012, .026), rnd(.07, .17), .002, .022); hiss(out, 'lowpass', 900 * j, .5, t + .09, .1, .02, .07); } // frosted grass and old crust
     else { tone(out, 'sine', 115 * j, 55, t, .36, .003, .07); hiss(out, 'bandpass', 800 * j, .7, t, .3, .003, .05); hiss(out, 'highpass', 2400, .5, t + .08, .06, .015, .07); } // concrete
   };
   const creak = (out, t, len, v, f = 300) => { // stick and slip: a run of tiny clicks through a wooden resonance
@@ -98,11 +99,13 @@ export function makeSound(ctx) {
     update(o) { // {music, level, quiet}
       const t = now(); mood = o.level === 0 ? 1 : 0; if (o.music) startMusic(); musicStep(t);
       music.gain.setTargetAtTime((o.quiet ? .0 : o.music === 'low' ? .26 : o.music ? .62 : 0), t, o.quiet ? 1.4 : 1); fx.gain.setTargetAtTime(o.sound ? 1.5 : 0, t, .05); roomG.gain.setTargetAtTime(o.level === 0 ? .7 : .35, t, .3);
+      if (o.out && !wind) { wind = G(0, fx); const n = ctx.createBufferSource(), b = ctx.createBiquadFilter(), lo = ctx.createOscillator(), lg = G(150), lv = ctx.createOscillator(), la = G(.05), v = G(.11, wind); n.buffer = noise; n.loop = true; b.type = 'bandpass'; b.frequency.value = 340; b.Q.value = .7; n.connect(b).connect(v); lo.frequency.value = .09; lo.connect(lg).connect(b.frequency); lv.frequency.value = .13; lv.connect(la).connect(v.gain); for (const q of [n, lo, lv]) q.start(); }
+      if (wind) wind.gain.setTargetAtTime(o.out ? 1 : 0, t, .7); // cold air moving in bare trees
       for (const l of loops) { const near = o.at ? Math.hypot(o.at.x - l.p.x, o.at.z - l.p.z) < l.far && Math.abs(o.at.y - l.p.y) < 2 : false; l.g.gain.setTargetAtTime(near && o.sound ? 1 : 0, t, .4);
         if (l.tick && near && t > l.next) { l.next = Math.max(t, l.next + 1); if (l.next - t < .2) l.next = t + 1; l.odd = !l.odd; hiss(l.g, 'bandpass', l.odd ? 2300 : 1800, 6, t, .5, .0008, .02); tone(l.g, 'triangle', l.odd ? 760 : 610, 420, t, .12, .001, .035); } }
     },
     /* steady sounds that live in a place */
     place(kind, p, far) { const g = G(0, at(p)), l = { g, p, far, tick: kind === 'clock', next: 0 }; if (kind === 'hum' || kind === 'boiler') { for (const [f, v] of kind === 'hum' ? [[60, .1], [120, .07], [180, .025]] : [[49, .22], [98, .09], [147, .03]]) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(G(v, g)); o.start(); } if (kind === 'boiler') { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(); s.buffer = noise; s.loop = true; b.type = 'lowpass'; b.frequency.value = 260; s.connect(b).connect(G(.22, g)); s.start(); } } loops.push(l); }
   };
-  const loops = []; return S;
+  let wind = null; const loops = []; return S;
 }
