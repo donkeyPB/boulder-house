@@ -1,6 +1,6 @@
 // Kitchen and breakfast room evidence. Position and look are approximate.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join } from './house.js?v=6';
+import { box, cyl, ball, paint, join } from './house.js?v=7';
 
 const bowl = () => {
   // one profile, outside then inside, so the bowl is open at the top
@@ -31,10 +31,12 @@ export const items = [
       title: 'Bowl of pineapple',
       blocks: [
         ['Where it was reported found', 'A bowl of pineapple was reported in the kitchen.'],
-        ['What is unsettled', 'Who ate from it, and what that says about the evening, is debated.'],
+        ['Why it matters', 'Pineapple was reported in the autopsy, eaten some time before she died. Her parents said they did not remember giving her any.'],
+        ['Prints', 'Fingerprints of two family members were reported on the bowl. In a family kitchen that shows little by itself.'],
+        ['What is unsettled', 'Who served it, when, and what that says about the evening.'],
         ['In this model', 'It sits on the breakfast room table, beside the kitchen; the exact spot is a guess. Position and look are approximate.']
       ],
-      sources: [{ name: 'Rolling Stone', url: 'https://www.rollingstone.com/culture/culture-news/the-case-of-jonbenet-ramsey-everything-we-learned-from-part-two-106495/' }]
+      sources: [{ name: 'Crime + Investigation', url: 'https://www.crimeandinvestigation.co.uk/articles/unsolved-murder-jonbenet-ramsey' }, { name: 'Rolling Stone', url: 'https://www.rollingstone.com/culture/culture-news/the-case-of-jonbenet-ramsey-everything-we-learned-from-part-two-106495/' }]
     }
   },
   {

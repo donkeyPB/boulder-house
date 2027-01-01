@@ -67,6 +67,30 @@ export function makeSound(ctx) {
     land(p, size, speed, kind) { const t = now(), o = at(p), v = Math.min(1, .25 + speed * .16), f = Math.max(70, 260 - size * 260); if (kind === 'paper') return hiss(o, 'bandpass', 1900, .6, t, .3, .01, .12); tone(o, 'sine', f, f * .45, t, v * .8, .002, .12); hiss(o, 'bandpass', f * 6, .9, t, v * .35, .001, .05); },
     paper() { const t = now(), o = at(); for (let i = 0; i < 4; i++) hiss(o, 'bandpass', rnd(2200, 4200), .8, t + i * rnd(.03, .06), rnd(.16, .3), .012, .07); },
     click(on) { const t = now(), o = at(); hiss(o, 'bandpass', on ? 3200 : 2500, 2.5, t, .8, .0008, .016); tone(o, 'square', on ? 900 : 700, 500, t, .05, .001, .018); },
+    thump(p, k = 1) { const t = now(), o = at(p); tone(o, 'sine', 140, 60, t, .6 * k, .002, .11); hiss(o, 'bandpass', 900, .8, t, .3 * k, .001, .05); },
+    cupboard(p, open) { const t = now(), o = at(p); if (open) { hiss(o, 'bandpass', 1500, 2, t, .3, .001, .03); creak(o, t + .04, .25, .5, 380); } else { tone(o, 'sine', 210, 90, t, .5, .002, .07); hiss(o, 'bandpass', 1400, 1, t, .35, .001, .04); } },
+    note(p, n) { const t = now() + .002, o = at(p), f = 440 * 2 ** ((n - 69) / 12), d = 2.6 - n * .012; for (const [m, v] of [[1, .42], [2.002, .2], [3.006, .09], [4.02, .045]]) tone(o, 'sine', f * m, f * m, t, v, .004, d / m ** .5); hiss(o, 'bandpass', f * 3, 1, t, .05, .001, .03); },
+    chime(p) { const t = now(), o = at(p); [64, 60, 62, 55].forEach((n, i) => { const f = 440 * 2 ** ((n - 69) / 12); for (const [m, v] of [[1, .3], [2.76, .1], [5.4, .04]]) tone(o, 'sine', f * m, f * m, t + i * .62, v, .004, 2.4 / m); }); },
+    flush(p) { const t = now(), o = at(p); hiss(o, 'bandpass', 2100, 3, t, .5, .001, .03); hiss(o, 'bandpass', 700, .6, t + .05, .8, .25, 3, 260); hiss(o, 'highpass', 2600, .5, t + 1.2, .12, .8, 4.5); },
+    rattle(p, v = 1) { const t = now(), o = at(p); for (let i = 0; i < 4; i++) hiss(o, 'bandpass', rnd(2400, 5200), 5, t + i * rnd(.015, .035), .35 * v, .0008, .02); },
+    spray(p) { hiss(at(p), 'highpass', 4200, .6, now(), .35, .02, .28); },
+    ring(p) { const t = now(), o = at(p); for (const f of [1760, 2640, 3970]) tone(o, 'sine', f, f, t, .1, .001, 1.1); },
+    whistle(p) { const t = now(), o = at(p); for (const [a, b] of [[0, .25], [.34, .6]]) for (const f of [587, 740, 880]) tone(o, 'triangle', f, f * .985, t + a, .12, .05, b); },
+    clack(p) { const t = now(), o = at(p); for (const d of [0, .09]) { hiss(o, 'bandpass', 2600, 4, t + d, .16, .0008, .016); tone(o, 'triangle', 520, 300, t + d, .06, .001, .03); } },
+    // a sound that runs until it is told to stop: water, a dial tone, a small radio
+    run(kind, p) {
+      const o = at(p), g = G(0, o), t = now(), S_ = []; g.gain.setTargetAtTime(1, t, .08); let timer = 0;
+      const nz = (type, f, q, v) => { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(); s.buffer = noise; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; s.connect(b).connect(G(v, g)); s.start(t, rnd(0, 2)); S_.push(s); };
+      const os = (f, v, type = 'sine', to = g) => { const s = ctx.createOscillator(); s.type = type; s.frequency.value = f; s.connect(G(v, to)); s.start(t); S_.push(s); };
+      if (kind === 'water') { nz('bandpass', 1500, .5, .3); nz('highpass', 3800, .4, .1); } if (kind === 'bath') { nz('bandpass', 620, .5, .5); nz('highpass', 2600, .4, .12); }
+      if (kind === 'dial') { os(350, .09); os(440, .09); }
+      if (kind === 'fire') { nz('lowpass', 300, .5, .16); const pop = () => { hiss(g, 'bandpass', rnd(900, 3400), 3, now(), rnd(.1, .4), .0008, rnd(.01, .04)); timer = setTimeout(pop, rnd(60, 620)); }; pop(); }
+      if (kind === 'radio') { // an old carol through a tiny speaker, with static (Silent Night, 1818)
+        const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = 1500; b.Q.value = .8; b.connect(G(1.5, g)); nz('bandpass', 2600, .6, .035);
+        const T = [[67, 1.5], [69, .5], [67, 1], [64, 3], [67, 1.5], [69, .5], [67, 1], [64, 3], [74, 2], [74, 1], [71, 3], [72, 2], [72, 1], [67, 3], [69, 2], [69, 1], [72, 1.5], [71, .5], [69, 1], [67, 1.5], [69, .5], [67, 1], [64, 3], [69, 2], [69, 1], [72, 1.5], [71, .5], [69, 1], [67, 1.5], [69, .5], [67, 1], [64, 3], [74, 2], [74, 1], [77, 1.5], [74, .5], [71, 1], [72, 3], [76, 3], [72, 1.5], [67, .5], [64, 1], [67, 1.5], [65, .5], [62, 1], [60, 6]];
+        let i = 0, next = t + .5; const go = () => { const n = now(); while (next < n + .8) { const [m, d] = T[i], f = 440 * 2 ** ((m - 69) / 12), L = d * .5; tone(b, 'triangle', f, f, next, .2, .03, L * 1.1); tone(b, 'sine', f * 2, f * 2, next, .06, .02, L * .8); tone(b, 'sine', f * .7937, f * .7937, next, .07, .04, L); next += L; i = (i + 1) % T.length; if (!i) next += 2; } timer = setTimeout(go, 300); }; go(); }
+      return { move(q) { }, stop() { clearTimeout(timer); g.gain.setTargetAtTime(0, now(), .05); setTimeout(() => { S_.forEach(s => { try { s.stop(); } catch { } }); o.disconnect(); }, 400); } };
+    },
     map(open) { const t = now(); hiss(at(), 'bandpass', open ? 300 : 900, .8, t, .32, .18, .35, open ? 900 : 260); },
     logged() { const t = now(); for (const [f, d] of [[196, 0], [293.7, .16]]) { tone(hall, 'sine', f, f, t + d, .22, .01, 2.2); tone(fx, 'sine', f, f, t + d, .1, .01, 1.6); } },
     /* ---------- called every frame ---------- */

@@ -7,14 +7,14 @@ const GAIN = { plaster: 1 / .6, wood: 1 / .6, carpet: 1 / .6, fabric: 1 / .6, le
 const ROUGH = { paint: .6, gloss: .34, metal: .28, porcelain: .1, black: .5, card: .85, needle: .7, mirror: .06 };
 
 export async function loadReal(renderer, progress) {
-  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json?v=6')).json(), RANGE = info.range;
+  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json?v=7')).json(), RANGE = info.range;
   const uLevel = { value: 1 }, uOcc = { value: 1 }, disposables = [];
   const files = ['f0', 'f1', 'f2', 'f3', 'items'], names = Object.entries(info.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean));
   const total = files.length * 4 + names.length + 5; let done = 0; const tick = k => { done += k; progress?.(done / total); };
   const retry = async f => { for (let k = 0; ; k++) try { return await f(k); } catch (e) { if (k > 1) throw e; await new Promise(r => setTimeout(r, 600)); } };
-  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url + '?v=6'; })); tick(1); };
+  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url + '?v=7'; })); tick(1); };
   // the models travel as text modules, because some hosts won't serve .glb files to every visitor
-  const model = n => retry(async () => { const b = await Promise.all((n === 'f1' ? ['f1-a.bin', 'f1-b.bin'] : [n + '.glb']).map(f => fetch(base + f + '?v=6').then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); }))); return loader.parseAsync(await new Blob(b).arrayBuffer(), base); });
+  const model = n => retry(async () => { const b = await Promise.all((n === 'f1' ? ['f1-a.bin', 'f1-b.bin'] : [n + '.glb']).map(f => fetch(base + f + '?v=7').then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); }))); return loader.parseAsync(await new Blob(b).arrayBuffer(), base); });
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [glbs] = await Promise.all([
     Promise.all(files.map(f => model(f).then(g => (tick(4), g)))),
@@ -43,16 +43,17 @@ export async function loadReal(renderer, progress) {
   /* lamps glint on floors, counters and polished wood: the four that matter most from where you stand */
   const uLamp = { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLampI = { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, SHINY = ['oak', 'check', 'tile', 'wood', 'gloss', 'leather'];
   const mats = {}; let vr = false;
-  function material(name, kind, level, ps3) {
+  function material(name, kind, level, ps3, ri = -1) {
+    const U = kind === 'I' ? ri >= 0 ? roomI[ri] : ONE : ri >= 0 ? roomU[ri] : uLevel;
     const flat = vr && ['plaster', 'paper', 'carpet', 'fabric', 'concrete', 'brick', 'paint', 'card', 'rug', 'needle'].includes(name); // rough surfaces skip the reflection lookup in VR
-    const key = [name, kind, kind === 'L' ? level : '', ps3, flat].join('|'); if (mats[key]) return mats[key];
+    const key = [name, kind, kind === 'L' ? level : '', ps3, flat, ri].join('|'); if (mats[key]) return mats[key];
     const v = info.mats[name] || {};
     if (name === 'outside') { // dark window glass: a faint snowy night behind it, the lit room reflected in front
       const m = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: .16, roughness: .05, emissive: 0xffffff, emissiveMap: tex('outside_d', ps3, true), emissiveIntensity: .5, side: THREE.DoubleSide });
-      m.onBeforeCompile = s => { boxed(s); }; m.customProgramCacheKey = () => 'pane'; return mats[key] = m;
+      m.onBeforeCompile = s => { boxed(s); s.uniforms.uLevel = U; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLevel;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n radiance *= uLevel;'); }; m.customProgramCacheKey = () => 'pane'; return mats[key] = m;
     }
     if (name === 'glow') {
-      const m = new THREE.MeshBasicMaterial({ vertexColors: name === 'glow', map: name === 'outside' ? tex('outside_d', ps3, true) : null }); m.side = THREE.DoubleSide; m.userData.boost = 2.6; m.color.setScalar(m.userData.boost); return mats[key] = m;
+      const m = new THREE.MeshBasicMaterial({ vertexColors: name === 'glow', map: name === 'outside' ? tex('outside_d', ps3, true) : null }); m.side = THREE.DoubleSide; m.userData.boost = 2.6; m.userData.ri = ri; m.color.setScalar(m.userData.boost); return mats[key] = m;
     }
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: v.n ? 1 : ROUGH[name] ?? .7, metalness: name === 'metal' || name === 'mirror' ? 1 : v.metal || 0 });
     m.color.setScalar(GAIN[name] || 1);
@@ -62,13 +63,14 @@ export async function loadReal(renderer, progress) {
     if (['fabric', 'black', 'porcelain'].includes(name)) m.side = THREE.DoubleSide;
     if (kind === 'L') { m.lightMap = tex('light' + level, ps3, true, true); m.lightMapIntensity = RANGE * Math.PI; }
     m.onBeforeCompile = s => {
-      s.uniforms.uLevel = uLevel; s.uniforms.uOcc = uOcc; if (!flat) boxed(s); const shiny = !ps3 && SHINY.includes(name); if (shiny) { s.uniforms.uLamp = uLamp; s.uniforms.uLampI = uLampI; }
+      s.uniforms.uLevel = U; s.uniforms.uOcc = uOcc; if (!flat) boxed(s); const shiny = !ps3 && SHINY.includes(name); if (shiny) { s.uniforms.uLamp = uLamp; s.uniforms.uLampI = uLampI; }
       if (kind === 'V') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _light; centroid varying vec3 vBaked;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvBaked = _light.rgb * _light.rgb * ${(RANGE * Math.PI).toFixed(4)};`);
       let f = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uLevel, uOcc;${kind === 'V' ? ' centroid varying vec3 vBaked;' : ''}`);
       if (v.n) f = f.replace('#include <roughnessmap_fragment>', `vec4 packed = texture2D( roughnessMap, vRoughnessMapUv ); float roughnessFactor = roughness * packed.b${ps3 ? ' * .62' : ''};`)
         .replace('#include <normal_fragment_maps>', 'vec3 mapN; mapN.xy = packed.xy * 2.0 - 1.0; mapN.z = sqrt( max( .05, 1.0 - dot( mapN.xy, mapN.xy ) ) ); mapN.xy *= normalScale; normal = normalize( tbn * mapN );' + (ps3 ? '' : ' { vec3 nd = fwidth( normal ); roughnessFactor = sqrt( min( 1., roughnessFactor * roughnessFactor + min( .18, dot( nd, nd ) ) ) ); }'));
+      if (kind === 'I') f = f.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n irradiance *= uLevel; radiance *= uLevel;');
       if (kind !== 'I') f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-        irradiance = max( ${kind === 'V' ? 'vBaked' : 'lightMapIrradiance'}, vec3( 0. ) ) * uLevel; // baked light replaces the room average
+        irradiance = max( ${kind === 'V' ? 'vBaked' : 'lightMapIrradiance'}, vec3( 0. ) ); irradiance *= uLevel / ( 1. + irradiance * max( 0., .3 - uLevel ) * 5. ); // baked light replaces the room average
         radiance *= clamp( dot( irradiance, vec3( .3, .6, .1 ) ) * uOcc, ${name === 'metal' || name === 'mirror' ? '.5' : ['oak', 'check', 'tile'].includes(name) ? '.3' : '.06'}, 1.2 );${flat ? ' radiance = irradiance * RECIPROCAL_PI;' : ''}`);
       f = f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,'));
       if (shiny) f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -90,6 +92,8 @@ export async function loadReal(renderer, progress) {
     const program = [kind, SHINY.includes(name), ['oak', 'check', 'tile'].includes(name), !!v.n, name === 'metal' || name === 'mirror', ps3, flat].join('|'); m.customProgramCacheKey = () => program; return mats[key] = m;
   }
 
+  const roomL = new Float32Array(info.rooms).fill(1), roomEnd = new Float32Array(info.rooms).fill(1), roomU = [...roomL].map(() => ({ value: 1 })), roomI = [...roomL].map(() => ({ value: 1 })), ONE = { value: 1 }, dimmed = new Set(); let level = 1;
+
   /* sort the loaded geometry into floors and movable objects */
   const meshes = [], floors = [0, 1, 2, 3].map(() => new THREE.Group()), items = new Map();
   const take = (o, kind, level) => { const n = o.material.name; o.userData.r = [n, kind, level]; if (kind !== 'I') { let p = o; while (p && !/_r(x|\d+)$/.test(p.name.replace(/_\d+$/, '').match(/_r(x|\d+)/)?.[0] || '')) p = p.parent; const q = p?.name.match(/_r(x|\d+)/); o.userData.room = q && q[1] !== 'x' ? +q[1] : -1; } o.geometry.computeBoundingSphere(); o.matrixAutoUpdate = kind === 'I'; meshes.push(o); return o; };
@@ -97,13 +101,17 @@ export async function loadReal(renderer, progress) {
   for (const n of [...glbs[4].scene.children]) { const id = n.name; n.traverse(o => o.isMesh && take(o, 'I', 0)); items.set(id, n); }
   const parts = floors.map(f => { const a = []; f.traverse(o => o.isMesh && a.push(o)); return a; });
   let look = 'real';
+  // every room has its own light level: rooms that are switched off get their own copies of the materials
+  const assign = o => { const i = o.userData.room ?? -1; o.material = material(...o.userData.r, look === 'ps3', i >= 0 && dimmed.has(i) ? i : -1); };
+  const syncRooms = () => { uLevel.value = level; for (let i = 0; i < roomL.length; i++) { roomU[i].value = level * roomL[i]; roomI[i].value = roomL[i]; } for (const k in mats) { const b = mats[k].userData.boost; if (b) { const i = mats[k].userData.ri; mats[k].color.setScalar(b * (.03 + .97 * level * (i >= 0 ? roomL[i] : 1))); } } };
   const api = {
     parts,
     floors, items, envs, uLevel, range: info.envRange || RANGE,
-    dress(root) { root.traverse(o => { if (o.isMesh && o.userData.r) { if (!meshes.includes(o)) meshes.push(o); o.material = material(...o.userData.r, look === 'ps3'); } }); },
-    setLook(v) { look = v; for (const o of meshes) o.material = material(...o.userData.r, v === 'ps3'); },
-    setVR(v) { vr = v; for (const o of meshes) o.material = material(...o.userData.r, look === 'ps3'); },
-    setLevel(v) { uLevel.value = v; for (const k in mats) if (mats[k].userData.boost) mats[k].color.setScalar(mats[k].userData.boost * (.03 + .97 * v)); },
+    dress(root) { root.traverse(o => { if (o.isMesh && o.userData.r) { if (!meshes.includes(o)) meshes.push(o); assign(o); } }); },
+    setLook(v) { look = v; meshes.forEach(assign); syncRooms(); }, assign,
+    setVR(v) { vr = v; meshes.forEach(assign); syncRooms(); },
+    setLevel(v) { level = v; syncRooms(); }, roomL, switchRoom(i, on) { roomEnd[i] = on ? 1 : .035; dimmed.add(i); for (const o of meshes) if (o.userData.room === i) assign(o); },
+    fade(dt) { let any = false; for (const i of dimmed) { const d = roomEnd[i] - roomL[i]; if (Math.abs(d) > .002) { roomL[i] += d * Math.min(1, dt * 14); any = true; } else if (roomL[i] !== roomEnd[i]) { roomL[i] = roomEnd[i]; any = true; if (roomEnd[i] === 1) { dimmed.delete(i); for (const o of meshes) if (o.userData.room === i) assign(o); } } } if (any) syncRooms(); },
     uLamp, uLampI, pvs: info.pvs, cells: info.cells, lamps: info.lamps, setRoom(i, y, h) { const b = info.boxes[i]; if (!b) return; box.uMin.value.set(b[0], y, b[1]); box.uMax.value.set(b[2], y + h, b[3]); box.uEye.value.set(b[4], y + 1.45, b[5]); },
     clone(id) { const s = items.get(id); if (!s) return null; const c = s.clone(true); c.position.copy(s.position); return c; },
     mat: (n, k) => { const o = { r: [n, k, 0] }; return o; }

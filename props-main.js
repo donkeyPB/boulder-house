@@ -1,6 +1,6 @@
 // Main floor: ordinary grabbable items and fixed set dressing. Nothing here is part of the case.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join, mx, mz } from './house.js?v=6';
+import { box, cyl, ball, paint, join, mx, mz } from './house.js?v=7';
 
 const torus = (r, t, x, y, z, col, seg = 16, arc = Math.PI * 2) => paint(new THREE.TorusGeometry(r, t, 6, seg, arc).translate(x, y, z), col);
 const disc = (r, x, y, z, col, n = 12) => paint(new THREE.CircleGeometry(r, n).translate(x, y, z), col);

@@ -70,7 +70,7 @@ for (const r of ROOMS) {
 }
 
 // [x1,y1,x2,y2, openings]. Opening: [from, to, kind]; o = open, d = door (open), D = door (shut), w = window, X = outside door (stays shut)
-const WALLS = [
+export const WALLS = [
   [ // basement
     [404, 415, 703, 415], [404, 415, 404, 482], [404, 482, 426, 482], [426, 482, 426, 590, [[522, 560, 'h']]],
     [426, 590, 703, 590, [[648, 668, 'D']]], [622, 590, 622, 665], [622, 665, 703, 665], [703, 415, 703, 665],
