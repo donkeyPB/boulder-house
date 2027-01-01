@@ -7,14 +7,14 @@ const GAIN = { plaster: 1 / .6, wood: 1 / .6, carpet: 1 / .6, fabric: 1 / .6, le
 const ROUGH = { paint: .6, gloss: .34, metal: .28, porcelain: .1, black: .5, card: .85, needle: .7, mirror: .06 };
 
 export async function loadReal(renderer, progress) {
-  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json?v=5')).json(), RANGE = info.range;
+  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json?v=6')).json(), RANGE = info.range;
   const uLevel = { value: 1 }, uOcc = { value: 1 }, disposables = [];
   const files = ['f0', 'f1', 'f2', 'f3', 'items'], names = Object.entries(info.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean));
   const total = files.length * 4 + names.length + 5; let done = 0; const tick = k => { done += k; progress?.(done / total); };
   const retry = async f => { for (let k = 0; ; k++) try { return await f(k); } catch (e) { if (k > 1) throw e; await new Promise(r => setTimeout(r, 600)); } };
-  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url + '?v=5'; })); tick(1); };
+  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url + '?v=6'; })); tick(1); };
   // the models travel as text modules, because some hosts won't serve .glb files to every visitor
-  const model = n => retry(async () => { const b = await Promise.all((n === 'f1' ? ['f1-a.bin', 'f1-b.bin'] : [n + '.glb']).map(f => fetch(base + f + '?v=5').then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); }))); return loader.parseAsync(await new Blob(b).arrayBuffer(), base); });
+  const model = n => retry(async () => { const b = await Promise.all((n === 'f1' ? ['f1-a.bin', 'f1-b.bin'] : [n + '.glb']).map(f => fetch(base + f + '?v=6').then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); }))); return loader.parseAsync(await new Blob(b).arrayBuffer(), base); });
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [glbs] = await Promise.all([
     Promise.all(files.map(f => model(f).then(g => (tick(4), g)))),
@@ -24,7 +24,7 @@ export async function loadReal(renderer, progress) {
   const small = (i, k) => { const c = document.createElement('canvas'); c.width = Math.max(1, i.width / k); c.height = Math.max(1, i.height / k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); return c; };
   const cache = {}, tex = (key, ps3, srgb, light) => cache[key + ps3] ??= (() => {
     const t = new THREE.Texture(ps3 ? small(imgs[key], light ? 3 : 3) : imgs[key]); t.wrapS = t.wrapT = light ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ps3 || light ? 1 : 4; if (light) { t.channel = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } t.needsUpdate = true; return t;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ps3 || light ? 1 : 8; if (light) { t.channel = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; if (!ps3) { const a = small(t.image, 2); t.mipmaps = [t.image, a, small(a, 2)]; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; } } t.needsUpdate = true; return t;
   })();
 
   /* one reflection map per room, prepared up front so walking never stutters */
@@ -52,23 +52,23 @@ export async function loadReal(renderer, progress) {
       m.onBeforeCompile = s => { boxed(s); }; m.customProgramCacheKey = () => 'pane'; return mats[key] = m;
     }
     if (name === 'glow') {
-      const m = new THREE.MeshBasicMaterial({ vertexColors: name === 'glow', map: name === 'outside' ? tex('outside_d', ps3, true) : null }); m.side = THREE.DoubleSide; m.userData.boost = 3.4; m.color.setScalar(m.userData.boost); return mats[key] = m;
+      const m = new THREE.MeshBasicMaterial({ vertexColors: name === 'glow', map: name === 'outside' ? tex('outside_d', ps3, true) : null }); m.side = THREE.DoubleSide; m.userData.boost = 2.6; m.color.setScalar(m.userData.boost); return mats[key] = m;
     }
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: v.n ? 1 : ROUGH[name] ?? .7, metalness: name === 'metal' || name === 'mirror' ? 1 : v.metal || 0 });
     m.color.setScalar(GAIN[name] || 1);
     if (v.d) m.map = tex(name + '_d', ps3, true);
     if (v.n) { m.normalMap = m.roughnessMap = tex(name + '_n', ps3, false); m.normalScale.setScalar(ps3 ? 1.25 : name.startsWith('m_') ? 1 : .85); }
-    if (v.alpha || name === 'needle') { m.alphaTest = name === 'needle' ? .4 : .5; m.side = THREE.DoubleSide; }
+    if (v.alpha || name === 'needle') { m.alphaTest = name === 'needle' ? .4 : .5; m.side = THREE.DoubleSide; if (!ps3) { m.alphaToCoverage = true; if (name === 'needle') m.emissive.setRGB(.004, .007, .003); } }
     if (['fabric', 'black', 'porcelain'].includes(name)) m.side = THREE.DoubleSide;
     if (kind === 'L') { m.lightMap = tex('light' + level, ps3, true, true); m.lightMapIntensity = RANGE * Math.PI; }
     m.onBeforeCompile = s => {
       s.uniforms.uLevel = uLevel; s.uniforms.uOcc = uOcc; if (!flat) boxed(s); const shiny = !ps3 && SHINY.includes(name); if (shiny) { s.uniforms.uLamp = uLamp; s.uniforms.uLampI = uLampI; }
-      if (kind === 'V') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _light; varying vec3 vBaked;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvBaked = _light.rgb * _light.rgb * ${(RANGE * Math.PI).toFixed(4)};`);
-      let f = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uLevel, uOcc;${kind === 'V' ? ' varying vec3 vBaked;' : ''}`);
+      if (kind === 'V') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _light; centroid varying vec3 vBaked;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvBaked = _light.rgb * _light.rgb * ${(RANGE * Math.PI).toFixed(4)};`);
+      let f = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uLevel, uOcc;${kind === 'V' ? ' centroid varying vec3 vBaked;' : ''}`);
       if (v.n) f = f.replace('#include <roughnessmap_fragment>', `vec4 packed = texture2D( roughnessMap, vRoughnessMapUv ); float roughnessFactor = roughness * packed.b${ps3 ? ' * .62' : ''};`)
-        .replace('#include <normal_fragment_maps>', 'vec3 mapN; mapN.xy = packed.xy * 2.0 - 1.0; mapN.z = sqrt( max( .05, 1.0 - dot( mapN.xy, mapN.xy ) ) ); mapN.xy *= normalScale; normal = normalize( tbn * mapN );');
+        .replace('#include <normal_fragment_maps>', 'vec3 mapN; mapN.xy = packed.xy * 2.0 - 1.0; mapN.z = sqrt( max( .05, 1.0 - dot( mapN.xy, mapN.xy ) ) ); mapN.xy *= normalScale; normal = normalize( tbn * mapN );' + (ps3 ? '' : ' { vec3 nd = fwidth( normal ); roughnessFactor = sqrt( min( 1., roughnessFactor * roughnessFactor + min( .18, dot( nd, nd ) ) ) ); }'));
       if (kind !== 'I') f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-        irradiance = ${kind === 'V' ? 'vBaked' : 'lightMapIrradiance'} * uLevel; // baked light replaces the room average
+        irradiance = max( ${kind === 'V' ? 'vBaked' : 'lightMapIrradiance'}, vec3( 0. ) ) * uLevel; // baked light replaces the room average
         radiance *= clamp( dot( irradiance, vec3( .3, .6, .1 ) ) * uOcc, ${name === 'metal' || name === 'mirror' ? '.5' : ['oak', 'check', 'tile'].includes(name) ? '.3' : '.06'}, 1.2 );${flat ? ' radiance = irradiance * RECIPROCAL_PI;' : ''}`);
       f = f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,'));
       if (shiny) f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -81,7 +81,10 @@ export async function loadReal(renderer, progress) {
         { vec3 c = gl_FragColor.rgb; float y = dot( c, vec3( .3, .59, .11 ) ); c = mix( vec3( y ), c, .72 ) * vec3( 1.10, 1.02, .84 ); c = pow( c * 1.25, vec3( 1.18 ) ); gl_FragColor.rgb = c; }`);
       else f = f.replace('#include <opaque_fragment>', `outgoingLight = max( outgoingLight, 0.0 );
         #include <opaque_fragment>
-        { vec3 c = gl_FragColor.rgb; c = mix( vec3( dot( c, vec3( .3, .59, .11 ) ) ), c, 1.1 ); gl_FragColor.rgb = .18 * pow( max( c, 0.0 ) / .18, vec3( 1.17 ) ) * vec3( 1.02, 1.0, .965 ); }`);
+        { vec3 c = gl_FragColor.rgb; c = mix( vec3( dot( c, vec3( .3, .59, .11 ) ) ), c, 1.07 ); gl_FragColor.rgb = .18 * pow( max( c, 0.0 ) / .18, vec3( 1.1 ) ) * vec3( 1.02, 1.0, .965 ); }`);
+      // read colour, light and direction inside each sliver, never just outside it: that is what peppered thin trim with dark dots
+      const inside = (src, chunk) => src.replace(`#include <${chunk}>`, THREE.ShaderChunk[chunk].replace(/\bvarying (vec[34]) (vNormal|vColor)\b/g, 'centroid varying $1 $2'));
+      s.vertexShader = inside(inside(s.vertexShader, 'normal_pars_vertex'), 'color_pars_vertex'); f = inside(inside(f, 'normal_pars_fragment'), 'color_pars_fragment');
       s.fragmentShader = f;
     };
     const program = [kind, SHINY.includes(name), ['oak', 'check', 'tile'].includes(name), !!v.n, name === 'metal' || name === 'mirror', ps3, flat].join('|'); m.customProgramCacheKey = () => program; return mats[key] = m;

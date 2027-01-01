@@ -1,6 +1,6 @@
 // Second and third floor set dressing. All items are ordinary, invented objects.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join, mx, mz, LEVEL, WALL_H, ROOMS, U } from './house.js?v=5';
+import { box, cyl, ball, paint, join, mx, mz, LEVEL, WALL_H, ROOMS, U } from './house.js?v=6';
 
 const b = (w, h, d, x, y, z, c, ry = 0) => box(w, h, d, x, y, z, c, ry);
 const c = (r0, r1, h, x, y, z, col, n = 12) => cyl(r0, r1, h, x, y, z, col, n);

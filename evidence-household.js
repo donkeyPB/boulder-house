@@ -1,5 +1,5 @@
 // Household items referred to in the record: the note pad and pen.
-import { box, cyl, join } from './house.js?v=5';
+import { box, cyl, join } from './house.js?v=6';
 
 // Pad is slightly short of true legal length so it sits within the 0.35 m table top.
 const pad = () => join([

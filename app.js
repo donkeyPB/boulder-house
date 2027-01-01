@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { makeSound } from './sound.js?v=5';
+import { makeSound } from './sound.js?v=6';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildHouse, join, box, paint, mx, mz, LEVEL, LEVEL_NAMES, ROOMS, WALL_H, solids, boxes, drawersSpec, ground, surfaces, roomAt, levelOf } from './house.js?v=5';
-import { makeLooks } from './looks.js?v=5';
-import { loadReal } from './real.js?v=5';
-import { evidence, notebookPages } from './evidence.js?v=5';
-import * as pBase from './props-basement.js?v=5';
-import * as pMain from './props-main.js?v=5';
-import * as pUp from './props-upstairs.js?v=5';
+import { buildHouse, join, box, paint, mx, mz, LEVEL, LEVEL_NAMES, ROOMS, WALL_H, solids, boxes, drawersSpec, ground, surfaces, roomAt, levelOf } from './house.js?v=6';
+import { makeLooks } from './looks.js?v=6';
+import { loadReal } from './real.js?v=6';
+import { evidence, notebookPages } from './evidence.js?v=6';
+import * as pBase from './props-basement.js?v=6';
+import * as pMain from './props-main.js?v=6';
+import * as pUp from './props-upstairs.js?v=6';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bhd-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bhd-' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -23,7 +23,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
 // sharper picture by default; if this headset couldn't hold its frame rate last time, ease off
-const slow = store.get('slow', 0); renderer.xr.setFoveation(slow ? 1 : .6); renderer.xr.setFramebufferScaleFactor(slow ? .85 : 1.05);
+let pace = store.get('pace6', 0); renderer.xr.setFoveation([.35, .7, 1][pace]); renderer.xr.setFramebufferScaleFactor([1.18, 1.05, .9][pace]); // sharpest first; steps down only if the headset can't keep up
 $('c').addEventListener('webglcontextrestored', () => location.reload()); // baked reflections can't be rebuilt in place
 const scene = new THREE.Scene();
 const NIGHT = new THREE.Color(0x0b1714);
@@ -205,7 +205,7 @@ function bookPanel(page = 0) {
 }
 function optPanel() {
   const pick = (k, list) => list.map(([v, t]) => [t, () => { opt[k] = v; store.set('opt2', opt); applyOpt(); optPanel(); }, opt[k] === v]);
-  openPanel({ title: 'Options', groups: [['Look', pick('look', [['real', 'Realistic'], ['ps3', 'PS3 style']])], ['House lights', pick('lights', [['on', 'On'], ['dim', 'Dim'], ['off', 'Off']])], ['Clues when you’re close', pick('hints', [['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']])], ['Music', pick('music', [['on', 'On'], ['low', 'Low'], ['off', 'Off']])], ['Sounds', pick('sound', [['on', 'On'], ['off', 'Off']])], ['Moving in VR', pick('comfort', [['high', 'Jump (gentlest)'], ['some', 'Walk, dark edges'], ['off', 'Walk freely']])], ['Playing', pick('seat', [['stand', 'Standing'], ['sit', 'Sitting']])], ['Turning in VR', pick('turn', [['snap', 'In steps'], ['smooth', 'Smooth']])], ['Start over', [['Reset everything', () => { reset(); closePanel(); }]]]] });
+  openPanel({ title: 'Options', groups: [...(inVR() ? [['Map', [['Open the house map', () => { closePanel(); blink(() => setMap(true)); }]]]] : []), ['Look', pick('look', [['real', 'Realistic'], ['ps3', 'PS3 style']])], ['House lights', pick('lights', [['on', 'On'], ['dim', 'Dim'], ['off', 'Off']])], ['Clues when you’re close', pick('hints', [['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']])], ['Music', pick('music', [['on', 'On'], ['low', 'Low'], ['off', 'Off']])], ['Sounds', pick('sound', [['on', 'On'], ['off', 'Off']])], ['Moving in VR', pick('comfort', [['high', 'Jump (gentlest)'], ['some', 'Walk, dark edges'], ['off', 'Walk freely']])], ['Playing', pick('seat', [['stand', 'Standing'], ['sit', 'Sitting']])], ['Turning in VR', pick('turn', [['snap', 'In steps'], ['smooth', 'Smooth']])], ['Start over', [['Reset everything', () => { reset(); closePanel(); }]]]] });
 }
 function applyOpt() {
   if (real) { real.setLook(opt.look); renderer.toneMapping = opt.look === 'ps3' ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping; renderer.toneMappingExposure = opt.look === 'ps3' ? .95 : 1.16;
@@ -273,23 +273,63 @@ function showMapFloor(l) {
   evItems.forEach(o => o.pin.visible = mode === 'map' && found.has(o.p.id));
   [...$('floors').children].forEach((b, i) => b.setAttribute('aria-pressed', i === mapFloor));
   youPin.visible = mode === 'map' && levelOf(pos.y) === mapFloor;
-  if (inVR() && mode === 'map') { placeDollhouse(); vrToast(LEVEL_NAMES[mapFloor]); sayT = 1.6; }
+  if (inVR() && mode === 'map') { placeDollhouse(); }
 }
+const mv_ = { zoom: 1, spin: 0, f: new THREE.Vector3(), lift: 0 }; // VR map view: size, turn, and the spot of the house held in front of you
+function resetMapView() { mv_.zoom = 1; mv_.spin = 0; mv_.lift = 0; mv_.f.set(-.6, 0, .3); }
 function placeDollhouse() {
-  const s = .045; world.scale.setScalar(s); world.rotation.set(0, 0, 0);
-  if (!mapFrom) mapFrom = { h: headPos(), d: headDir().setY(0).normalize() };
-  world.rotation.y = Math.atan2(mapFrom.d.x, mapFrom.d.z) + Math.PI;
-  world.position.copy(mapFrom.h).addScaledVector(mapFrom.d, .75); world.position.y = mapFrom.h.y - .62 - LEVEL[mapFloor] * s;
+  const s = .045 * mv_.zoom; if (!mapFrom) { mapFrom = { h: headPos(), d: headDir().setY(0).normalize() }; resetMapView(); }
+  world.scale.setScalar(s); world.rotation.set(0, Math.atan2(mapFrom.d.x, mapFrom.d.z) + Math.PI + mv_.spin, 0);
+  const a = mapFrom.h.clone().addScaledVector(mapFrom.d, .75); a.y = mapFrom.h.y - .62 + mv_.lift - Math.max(0, .124 * mv_.zoom - .45); // close up, the walls sink so they never rise past your eyes
+  world.position.copy(a).sub(V().set(mv_.f.x, LEVEL[mapFloor], mv_.f.z).multiplyScalar(s).applyEuler(world.rotation));
+  drawSign();
 }
-function setMap(v) {
+function slideMap(dx, dz, dy = 0) { // metres in the real room
+  const q = V().set(dx, 0, dz).applyAxisAngle(new THREE.Vector3(0, 1, 0), -world.rotation.y).divideScalar(world.scale.x); mv_.f.x = Math.max(-16, Math.min(16, mv_.f.x - q.x)); mv_.f.z = Math.max(-13, Math.min(13, mv_.f.z - q.z)); mv_.lift = Math.max(-.35, Math.min(.5, mv_.lift + dy));
+}
+const zoomMap = k => { mv_.zoom = Math.max(.5, Math.min(7, mv_.zoom * k)); };
+/* the sign that stands behind the map: what every control does, plus buttons you can point at */
+const sc = document.createElement('canvas'); sc.width = 1280; sc.height = 760; const sg = sc.getContext('2d'), stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace; stex.anisotropy = 4;
+const mapSign = new THREE.Mesh(new THREE.PlaneGeometry(1.28, .76), new THREE.MeshBasicMaterial({ toneMapped: false, map: stex })); mapSign.visible = false; scene.add(mapSign); let signHot = [], signKey = '';
+function drawSign() {
+  mapSign.visible = true; const d = mapFrom.d, h = mapFrom.h; mapSign.position.copy(h).addScaledVector(d, 1.75); mapSign.position.y = h.y + .18; mapSign.lookAt(h.x, h.y + .05, h.z);
+  const key = mapFloor + '|' + (mapHover?.name || ''); if (key === signKey || signKey.startsWith(mapFloor + '|') && performance.now() - mapHoverT < 150) return; signKey = key; signHot = []; const g = sg, F = (w, z) => { g.font = `${w} ${z}px Archivo, system-ui, sans-serif`; };
+  g.fillStyle = '#10231d'; g.fillRect(0, 0, 1280, 760); g.strokeStyle = '#f2df8b'; g.lineWidth = 6; g.strokeRect(3, 3, 1274, 754); g.textBaseline = 'middle'; g.textAlign = 'left';
+  F(800, 54); g.fillStyle = '#f2df8b'; g.fillText('House map: ' + LEVEL_NAMES[mapFloor], 44, 62); F(600, 36); g.fillStyle = mapHover ? '#3dff8f' : '#fff'; g.fillText(mapHover ? 'Trigger: go to the ' + mapHover.name.replace(/^(.)/, c => c.toLowerCase()) : 'Point at a room and pull the trigger to go there.', 44, 124);
+  const rows = [['Zoom', 'Right stick up or down'], ['Turn the map', 'Right stick left or right'], ['Slide the map', 'Left stick'], ['Grab it', 'Hold a grip and move your hand'], ['Stretch it', 'Hold both grips, hands apart or together'], ['Change floor', 'X is down, Y is up'], ['Leave the map', 'B']];
+  rows.forEach(([a, b], i) => { const y = 192 + i * 51; F(800, 33); g.fillStyle = '#f2df8b'; g.fillText(a, 44, y); F(500, 33); g.fillStyle = '#fff'; g.fillText(b, 330, y); });
+  const btn = (t, x, y, w, on, f) => { g.fillStyle = on ? '#f2df8b' : '#2b4a40'; g.beginPath(); g.roundRect(x, y, w, 76, 14); g.fill(); F(700, 33); g.fillStyle = on ? '#10231d' : '#fff'; g.textAlign = 'center'; g.fillText(t, x + w / 2, y + 40); g.textAlign = 'left'; signHot.push([x, y, w, 76, f]); };
+  ['Basement', 'Main', 'Second', 'Third'].forEach((t, i) => btn(t, 44 + i * 200, 568, 186, i === mapFloor, () => showMapFloor(i)));
+  btn('Zoom in', 44, 660, 236, false, () => zoomMap(1.35)); btn('Zoom out', 294, 660, 236, false, () => zoomMap(1 / 1.35)); btn('Reset view', 544, 660, 286, false, () => { mapFrom = null; placeDollhouse(); }); btn('Back to the house', 850, 660, 386, false, () => blink(() => setMap(false)));
+  F(500, 26); g.fillStyle = '#b9c9c1'; g.fillText('The white arrow is you.', 860, 606); stex.needsUpdate = true;
+}
+let mapHover = null, mapHoverT = 0, grab = null, mapPtr = 'right'; // mapPtr: the hand that last pulled a trigger does the pointing
+function mapHand(h, gp, down, dt, ax, ay) { // one controller while the map is open
+  setRay(h); let len = 2.2, hot_ = false, hit = null;
+  ray.far = 6; const sh = ray.intersectObject(mapSign, false)[0];
+  if (sh) { if (h.side === mapPtr) mapHover = null; len = sh.distance; const x = sh.uv.x * 1280, y = (1 - sh.uv.y) * 760, k = signHot.find(q => x > q[0] && x < q[0] + q[2] && y > q[1] && y < q[1] + q[3]); hot_ = !!k; if (k && down(0)) { buzz(h, .5, 30); k[4](); } }
+  else { if (down(0)) mapPtr = h.side; if (h.side === mapPtr || !hands.some(o => o.side === mapPtr && o.src)) { hit = pickRoom(true); if (hit) { len = hit.d; hot_ = !!hit.room; } if ((hit?.room || null) !== mapHover) { mapHover = hit?.room || null; mapHoverT = performance.now(); if (mapHover) buzz(h, .12, 12); } if (down(0) && hit?.room) { const r = hit.room; buzz(h, .6, 50); mapHover = null; blink(() => dropInto(r)); return true; } } }
+  setBeam(h, len, hot_);
+  if (h.side === 'right') { if (Math.abs(ay) > .2 && Math.abs(ay) > Math.abs(ax)) zoomMap(Math.exp(-ay * dt * 1.6)); else if (Math.abs(ax) > .25) mv_.spin += ax * dt * 1.5; }
+  if (h.side === 'left') { if (Math.hypot(ax, ay) > .18) { const a = Math.atan2(mapFrom.d.x, mapFrom.d.z), c = Math.cos(a), s = Math.sin(a), v = dt * .9; slideMap((-ax * c - ay * s) * v, (ax * s - ay * c) * v); } if (down(4)) showMapFloor(mapFloor - 1); if (down(5)) showMapFloor(mapFloor + 1); }
+  return false;
+}
+function mapGrab() { // one grip drags, two grips stretch and twist
+  const H = hands.filter(h => h.src?.gamepad?.buttons[1]?.pressed).map(h => h.c.getWorldPosition(V())); const n = H.length; if (!n) { grab = null; return; }
+  const mid = n > 1 ? H[0].clone().add(H[1]).multiplyScalar(.5) : H[0], d = n > 1 ? H[0].distanceTo(H[1]) : 0, a = n > 1 ? Math.atan2(H[1].x - H[0].x, H[1].z - H[0].z) : 0;
+  if (grab && grab.n === n) { slideMap(mid.x - grab.mid.x, mid.z - grab.mid.z, mid.y - grab.mid.y); if (n > 1) { const z0 = mv_.zoom; zoomMap(Math.max(.03, d) / Math.max(.03, grab.d)); let t = a - grab.a; t = Math.atan2(Math.sin(t), Math.cos(t)); mv_.spin += t; const k = mv_.zoom / z0, x = mid.x - mapFrom.h.x - mapFrom.d.x * .75, z = mid.z - mapFrom.h.z - mapFrom.d.z * .75, c = Math.cos(t), s = Math.sin(t); placeDollhouse(); slideMap(x - k * (x * c + z * s), z - k * (z * c - x * s)); } } grab = { n, mid, d, a };
+}
+const endAim = () => { aimHand = aim = null; arc.visible = mark.visible = false; };
+function setMap(v) { endAim();
   if (v === (mode === 'map')) return;
   closePanel(); if (hand.item) restore(hand.item); hands.forEach(h => h.item && release(h.item));
   mode = v ? 'map' : 'walk'; mapFrom = null; mapPan.set(0, 0); mapZoom = 1;
   $('bMap').setAttribute('aria-pressed', v); $('bMap').textContent = v ? 'Back' : 'Map';
   $('floors').hidden = !v; $('stick').hidden = v || !touch; $('dot').hidden = v || touch;
   youPin.position.set(pos.x, pos.y + 2.8, pos.z); youPin.rotation.y = inVR() ? headYaw() : yaw;
+  if (!v) { roomTags.forEach(t => t.userData.k && t.scale.copy(t.userData.k)); mapSign.visible = false; mapHover = null; grab = null; signKey = ''; }
   if (inVR()) { if (!v) { world.scale.setScalar(1); world.position.set(0, 0, 0); world.rotation.set(0, 0, 0); } mapT = v ? 1 : 0; }
-  showMapFloor(levelOf(pos.y)); light(); if (v) sfx('map', true); if (v) say(inVR() ? 'Trigger picks a room. Right stick changes floor.' : 'Tap a room to go there. Drag to move the map.', 4);
+  showMapFloor(levelOf(pos.y)); light(); if (v) sfx('map', true); if (v && !inVR()) say('Tap a room to go there. Drag to move the map.', 4);
 }
 function dropInto(room) { sfx('map', false); lastStep.set(1e9, 0, 0); setMap(false); goTo(room); say(room.name, 1.6); }
 
@@ -302,10 +342,10 @@ function pick(far) {
   return { o: hit.object.userData.act, d: hit.distance, p: hit.point };
 }
 const rayY = () => ray.ray.origin.y - 1.2;
-function pickRoom() {
-  ray.far = 200; const t = ray.intersectObjects(roomTags.filter(s => s.visible), false)[0]; if (t) return t.object.userData.room;
+function pickRoom(full) { // full: also say how far away the hit is
+  ray.far = 200; const t = ray.intersectObjects(roomTags.filter(s => s.visible), false)[0]; if (t) return full ? { room: t.object.userData.room, d: t.distance } : t.object.userData.room;
   const h = ray.intersectObject(floors[mapFloor].userData.mesh, false)[0]; if (!h) return null;
-  const p = world.worldToLocal(h.point.clone()); return roomAt(p.x, p.z, LEVEL[mapFloor]);
+  const p = world.worldToLocal(h.point.clone()), rm = roomAt(p.x, p.z, LEVEL[mapFloor]); return full ? { room: rm, d: h.distance } : rm;
 }
 
 /* ---------- touch, mouse, keyboard ---------- */
@@ -347,7 +387,6 @@ $('bMap').onclick = () => setMap(mode !== 'map'); $('bTorch').onclick = () => se
 for (const t of ['touchmove', 'gesturestart']) document.addEventListener(t, e => { if (!e.target.closest('#sheet,#start')) e.preventDefault(); }, { passive: false });
 
 /* ---------- VR hands ---------- */
-const LINE = new THREE.BufferGeometry().setFromPoints([V(), new THREE.Vector3(0, 0, -1)]);
 function gloveShape(side) { // a relaxed hand in a nitrile glove, built from rounded pieces
   const P = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), put = (g, x, y, z, rx = 0, ry = 0, rz = 0) => { g.applyMatrix4(m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1))); P.push(g); }, s = side ? -1 : 1;
   const palm = new THREE.SphereGeometry(.5, 16, 12); palm.scale(.088, .034, .1); put(palm, 0, 0, .018); put(new THREE.CapsuleGeometry(.0165, .05, 4, 10), 0, .002, -.022, 0, 0, Math.PI / 2);
@@ -355,18 +394,31 @@ function gloveShape(side) { // a relaxed hand in a nitrile glove, built from rou
   put(new THREE.CapsuleGeometry(.0125, .036, 4, 9), -.05 * s, -.006, -.006, 1.25, 0, -.6 * s); put(new THREE.CapsuleGeometry(.011, .024, 4, 9), -.06 * s, -.012, -.04, 1.45, 0, -.12 * s);
   const cuff = new THREE.CylinderGeometry(.033, .039, .07, 18, 1, true); cuff.scale(1, 1, .78); put(cuff, 0, -.001, .09, Math.PI / 2); return join(P.map(g => { g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; }));
 }
+const GLOVES = { right: gloveShape(0), left: gloveShape(1) };
+// pointer: a bright beam with a dark edge, so it shows on pale walls and dark ones, ending in a dot that grows when you can use something
+const DOT = (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.fillStyle = 'rgba(8,20,18,.92)'; g.beginPath(); g.arc(48, 48, 44, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(48, 48, 32, 0, 7); g.fill(); return new THREE.CanvasTexture(c); })();
+const BEAM = new THREE.CylinderGeometry(.0016, .0034, 1, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -.5), EDGE = new THREE.CylinderGeometry(.0034, .0058, 1, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -.5);
+const beamColor = { idle: new THREE.Color(0xffd93b), use: new THREE.Color(0x3dff8f) };
+function makeBeam() {
+  const g = new THREE.Group(), core = new THREE.Mesh(BEAM, new THREE.MeshBasicMaterial({ toneMapped: false, color: 0xffd93b })), edge = new THREE.Mesh(EDGE, new THREE.MeshBasicMaterial({ toneMapped: false, color: 0x08140f, side: THREE.BackSide }));
+  const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: DOT, toneMapped: false, depthTest: false, transparent: true })); dot.renderOrder = 12; g.add(core, edge); g.userData = { core, edge, dot }; scene.add(dot); dot.visible = false; return g;
+}
+function setBeam(h, len, hot) { // len in metres; hot = something usable is under the dot
+  const u = h.line.userData; u.core.scale.z = u.edge.scale.z = Math.max(.02, len); u.core.material.color.copy(hot ? beamColor.use : beamColor.idle); u.dot.material.color.copy(hot ? beamColor.use : beamColor.idle);
+  const p = h.c.getWorldPosition(V()).addScaledVector(V().set(0, 0, -1).applyQuaternion(h.c.getWorldQuaternion(new THREE.Quaternion())), len); u.dot.position.copy(p); u.dot.scale.setScalar(Math.max(.012, headPos().distanceTo(p) * (hot ? .042 : .026))); u.dot.visible = h.line.visible = len > .03;
+}
 const hands = [0, 1].map(i => {
   const c = renderer.xr.getController(i), g = renderer.xr.getControllerGrip(i); rig.add(c, g);
-  const line = new THREE.Line(LINE, new THREE.LineBasicMaterial({ toneMapped: false, color: 0xf2df8b, transparent: true, opacity: .6 })); c.add(line);
-  const glove = new THREE.Mesh(gloveShape(i), new THREE.MeshStandardMaterial({ color: 0x5f93b8, roughness: .42 })); g.add(glove);
+  const line = makeBeam(); c.add(line);
+  const glove = new THREE.Mesh(GLOVES.right, new THREE.MeshStandardMaterial({ color: 0x5f93b8, roughness: .42 })); g.add(glove);
   const h = { c, g, line, glove, item: null, src: null, was: {}, last: V(), vel: V(), hover: null, side: 'none' };
-  c.addEventListener('connected', e => { h.src = e.data; h.side = e.data.handedness; c.visible = g.visible = true; if (h.side === 'right') { c.add(torch); torch.position.set(0, 0, 0); } });
-  c.addEventListener('disconnected', () => { h.src = null; if (h.item) release(h.item); c.visible = g.visible = false; });
+  c.addEventListener('connected', e => { h.src = e.data; h.side = e.data.handedness; glove.geometry = GLOVES[h.side] || GLOVES.right; c.visible = g.visible = true; if (h.side === 'right') { c.add(torch); torch.position.set(0, 0, 0); } });
+  c.addEventListener('disconnected', () => { h.src = null; if (h.item) release(h.item); c.visible = g.visible = false; line.userData.dot.visible = false; if (aimHand === h) endAim(); });
   return h;
 });
-const arc = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(40 * 3), 3)), new THREE.LineBasicMaterial({ toneMapped: false, color: 0xf2df8b })); arc.frustumCulled = false; arc.visible = false; scene.add(arc);
-const mark = new THREE.Mesh(new THREE.RingGeometry(.2, .27, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false, color: 0xf2df8b })); mark.visible = false; scene.add(mark);
-let aim = null, aimHand = null, floorFlip = false;
+const ARCN = 26, arc = new THREE.InstancedMesh(new THREE.SphereGeometry(.017, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false, color: 0xffd93b }), ARCN); arc.frustumCulled = false; arc.visible = false; scene.add(arc);
+const mark = new THREE.Group(); { const flat = (a, b, c, o, y) => { const m = new THREE.Mesh(a ? new THREE.RingGeometry(a, b, 40) : new THREE.CircleGeometry(b, 40), new THREE.MeshBasicMaterial({ toneMapped: false, color: c, transparent: true, opacity: o, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 4; mark.add(m); }; flat(0, .3, 0x3dff8f, .38, 0); flat(.27, .32, 0xffffff, 1, .002); flat(.32, .355, 0x08140f, .9, .001); } mark.visible = false; scene.add(mark);
+let aim = null, aimHand = null;
 /* ---------- comfort: blink, tunnel, and a shade when the head goes into a wall ---------- */
 const shadeU = { blink: { value: 0 }, edge: { value: 0 } };
 const shade = new THREE.Mesh(new THREE.SphereGeometry(.4, 32, 20), new THREE.ShaderMaterial({ uniforms: shadeU, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
@@ -391,15 +443,15 @@ function seatRig() { const h = headPos(); rig.position.x += pos.x - h.x; rig.pos
 const seatLift = () => opt.seat === 'sit' ? .42 : 0; // seated players see the house from standing height
 function buzz(h, s, ms) { const a = h.src?.gamepad?.hapticActuators?.[0]; a?.pulse?.(s, ms); }
 function aimArc(h) {
-  const p = h.c.getWorldPosition(V()), v = V().set(0, 0, -1).applyQuaternion(h.c.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(6.5), a = arc.geometry.attributes.position; aim = null; let n = 0;
-  for (; n < 40; n++) {
-    a.setXYZ(n, p.x, p.y, p.z); const q = p.clone().addScaledVector(v, .035); v.y -= 9.8 * .035;
-    if (segBlocked(p, q)) break;
+  const p = h.c.getWorldPosition(V()), v = V().set(0, 0, -1).applyQuaternion(h.c.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(6.5), P = [p.clone()]; aim = null;
+  for (let n = 0; n < 40; n++) {
+    const q = p.clone().addScaledVector(v, .035); v.y -= 9.8 * .035; if (segBlocked(p, q)) break;
     const s = surfaces(q.x, q.z).filter(y => y <= p.y && y >= q.y).sort((x, y) => y - x)[0];
-    if (s !== undefined && v.y < 0) { const t = V().set(q.x, 0, q.z); push(t, s); const g = ground(t.x, t.z, s, .1, .1); if (g !== null && Math.hypot(t.x - q.x, t.z - q.z) < .5) aim = V().set(t.x, g, t.z); a.setXYZ(n, q.x, s, q.z); n++; break; }
-    p.copy(q);
+    if (s !== undefined && v.y < 0) { const t = V().set(q.x, 0, q.z); push(t, s); const g = ground(t.x, t.z, s, .1, .1); if (g !== null && Math.hypot(t.x - q.x, t.z - q.z) < .5) aim = V().set(t.x, g, t.z); P.push(V().set(q.x, s, q.z)); break; }
+    p.copy(q); P.push(q);
   }
-  arc.geometry.setDrawRange(0, n); a.needsUpdate = true; arc.visible = true; mark.visible = !!aim; if (aim) mark.position.copy(aim).setY(aim.y + .02); arc.material.color.set(aim ? 0xf2df8b : 0xc8372d);
+  const m = new THREE.Matrix4(), e = headPos(); for (let k = 0; k < ARCN; k++) { const t = (k + 1) / ARCN * (P.length - 1), a = P[Math.floor(t)], b = P[Math.min(P.length - 1, Math.ceil(t))], q = a.clone().lerp(b, t % 1); m.makeScale(1, 1, 1).multiplyScalar(Math.max(.35, e.distanceTo(q) * .42)); m.setPosition(q); arc.setMatrixAt(k, m); }
+  arc.instanceMatrix.needsUpdate = true; arc.visible = true; arc.material.color.set(aim ? 0x3dff8f : 0xff5a4a); mark.visible = !!aim; if (aim) mark.position.copy(aim).setY(aim.y + .02); setBeam(h, 0, false);
 }
 function segBlocked(a, b) { const y = (a.y + b.y) / 2; return solids.some(s => { if (s.off || y < s.y0 || y > s.y1) return false; const d = (x1, z1, x2, z2, x3, z3) => (x2 - x1) * (z3 - z1) - (z2 - z1) * (x3 - x1); return d(a.x, a.z, b.x, b.z, s.x1, s.z1) * d(a.x, a.z, b.x, b.z, s.x2, s.z2) < 0 && d(s.x1, s.z1, s.x2, s.z2, a.x, a.z) * d(s.x1, s.z1, s.x2, s.z2, b.x, b.z) < 0; }); }
 const TM = new THREE.Matrix4();
@@ -421,17 +473,14 @@ function vrStep(dt) {
     if (!h.src) continue; const gp = h.src.gamepad, w = h.was, b = i => !!gp?.buttons[i]?.pressed, down = i => b(i) && !w[i], upb = i => !b(i) && w[i];
     const ax = gp?.axes.length > 2 ? gp.axes[2] : gp?.axes[0] || 0, ay = gp?.axes.length > 2 ? gp.axes[3] : gp?.axes[1] || 0;
     const wp = h.g.getWorldPosition(V()); h.vel.lerp(wp.clone().sub(h.last).divideScalar(Math.max(dt, .005)), .35); h.last.copy(wp);
-    setRay(h); const ph = panelHit(); h.line.scale.z = ph ? ph.d : h.item ? .01 : 1.6;
+    setRay(h); const ph = panelHit();
     if (down(0) && ph) { const k = hot.find(q => ph.x > q[0] && ph.x < q[0] + q[2] && ph.y > q[1] && ph.y < q[1] + q[3]); if (k) { buzz(h, .4, 25); k[4](); } }
-    else if (mode === 'map') {
-      if (down(0)) { setRay(h); const r = pickRoom(); if (r) { buzz(h, .6, 50); blink(() => dropInto(r)); w[0] = true; break; } }
-      if (h.side === 'right') { if (Math.abs(ay) > .7 && !floorFlip) { floorFlip = true; showMapFloor(mapFloor + (ay < 0 ? 1 : -1)); } if (Math.abs(ay) < .3) floorFlip = false; }
-      if (Math.abs(ax) > .3) world.rotation.y += ax * dt * 1.4;
+    else if (mode === 'map') { if (mapHand(h, gp, down, dt, ax, ay)) { w[0] = true; break; }
     } else {
       const near = !h.item && items.filter(o => !o.held).map(o => [o, o.node.getWorldPosition(V()).distanceTo(wp)]).filter(q => q[1] < .2).sort((x, y) => x[1] - y[1])[0];
       const hit = h.item ? null : near ? { o: near[0], d: 0 } : pick(2.6); const t = hit?.o || null;
       if (t !== h.hover) { h.hover = t; if (t) { buzz(h, .15, 15); vrToast(t.label); toast.visible = true; sayT = 1.2; } }
-      h.line.material.opacity = t ? 1 : .35;
+      const overBtn = ph && hot.some(q => ph.x > q[0] && ph.x < q[0] + q[2] && ph.y > q[1] && ph.y < q[1] + q[3]); setBeam(h, ph ? ph.d : h.item || aimHand === h ? 0 : t ? Math.max(.06, hit.d) : 1.5, overBtn || !!t);
       if (down(1) && t) { if (t.kind === 'item') { lift(t, h); buzz(h, .5, 40); h.rel = null; } else use(t); }
       if (upb(1) && h.item) release(h.item, h.vel.clone().clampLength(0, 6));
       if (down(0)) { if (h.item) inspect(h.item); else if (t && t.kind !== 'item') { use(t); buzz(h, .4, 30); } else if (t) { inspect(t); } }
@@ -445,8 +494,8 @@ function vrStep(dt) {
         else { if (Math.abs(ax) > .65 && !h.snap) { h.snap = true; const k = -Math.sign(ax) * Math.PI / 6; opt.comfort === 'off' ? turnRig(k) : blink(() => turnRig(k)); } if (Math.abs(ax) < .3) h.snap = false; }
       }
     }
-    if (h.side === 'right') { if (down(4)) setTorch(!torchOn); if (down(5)) { const v = mode !== 'map'; blink(() => setMap(v)); } }
-    if (h.side === 'left') { if (down(4)) panel ? closePanel() : bookPanel(); if (down(5)) panel ? closePanel() : optPanel(); }
+    if (h.side === 'right') { if (down(4) && mode !== 'map') setTorch(!torchOn); if (down(5)) { const v = mode !== 'map'; blink(() => setMap(v)); } }
+    if (h.side === 'left' && mode !== 'map') { if (down(4)) panel ? closePanel() : bookPanel(); if (down(5)) panel ? closePanel() : optPanel(); }
     for (let i = 0; i < 6; i++) w[i] = b(i);
   }
   if (mode === 'walk') {
@@ -454,6 +503,7 @@ function vrStep(dt) {
     const ty = pos.y + seatLift(); rig.position.y += (ty - rig.position.y) * (Math.abs(ty - rig.position.y) > .6 ? 1 : Math.min(1, dt * 10)); rig.updateMatrixWorld(true); // stairs rise smoothly
     for (const h of hands) if (h.item) { const o = h.item, gp = h.g.getWorldPosition(V()), gq = h.g.getWorldQuaternion(new THREE.Quaternion()); if (!h.rel) h.rel = gq.clone().invert().multiply(o.node.quaternion); o.node.quaternion.copy(gq).multiply(h.rel); o.node.position.copy(gp).add(V().set(0, -o.p.size[1] / 2, 0).applyQuaternion(o.node.quaternion)); }
   }
+  if (mode === 'map' && mapFrom) { mapGrab(); placeDollhouse(); roomTags.forEach(t => { const on = t.userData.room === mapHover; t.userData.k ??= t.scale.clone(); t.scale.copy(t.userData.k).multiplyScalar((on ? 1.3 : 1) * Math.min(1, 1.6 / Math.sqrt(mv_.zoom))); }); }
   if (vrPanel.visible && vrPanel.position.distanceTo(head) > 2.4) closePanel();
 }
 function turnRig(a) { const h = headPos(); rig.position.sub(h).applyAxisAngle(new THREE.Vector3(0, 1, 0), a).add(h); rig.rotation.y += a; rig.updateMatrixWorld(true); }
@@ -489,7 +539,7 @@ function lampStep(dt) { // hand the four glint slots to the nearest, brightest l
 let paceN = 0, paceT = 0, paceLast = 0; // watch the headset's real pace: a steady picture matters more than a sharp one
 function paceStep() {
   const t = performance.now(), d = t - paceLast; paceLast = t; if (d > 200 || mode !== 'walk') return; paceN++; paceT += d;
-  if (paceN >= 360) { const ms = paceT / paceN; paceN = paceT = 0; if (ms > 15.4) { renderer.xr.setFoveation(1); store.set('slow', 1); } }
+  if (paceN >= 360) { const ms = paceT / paceN; paceN = paceT = 0; if (ms > 15.4 && pace < 2) { pace++; renderer.xr.setFoveation(1); store.set('pace6', pace); } }
 }
 // draw only the rooms that can be seen from here
 const halos = []; // a soft bloom round each lamp, as the eye sees it at night
@@ -580,11 +630,11 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(async ok 
 $('vr').onclick = async () => {
   try {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] });
-    s.addEventListener('end', () => { if (mode === 'map') setMap(false); world.scale.setScalar(1); world.position.set(0, 0, 0); world.rotation.set(0, 0, 0); closePanel(); hands.forEach(h => h.item && release(h.item)); camera.add(torch); torch.position.set(.12, -.12, 0); rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); real?.setVR(false); applyOpt(); dispatchEvent(new Event('resize')); });
+    s.addEventListener('end', () => { endAim(); if (mode === 'map') setMap(false); world.scale.setScalar(1); world.position.set(0, 0, 0); world.rotation.set(0, 0, 0); closePanel(); hands.forEach(h => h.item && release(h.item)); camera.add(torch); torch.position.set(.12, -.12, 0); rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); real?.setVR(false); applyOpt(); dispatchEvent(new Event('resize')); });
     real?.setVR(true); begin(); await renderer.xr.setSession(s); rig.rotation.y = Math.PI / 2; fresh = true; blinkT = -1; blinkDo = null; try { s.updateTargetFrameRate?.(72)?.catch?.(() => {}); } catch {} // a steady rate matters most
     renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { fresh = true; }); setTimeout(comfortPanel, 900);
   } catch (e) { $('how').textContent = 'VR didn’t start: ' + e.message; }
 };
 applyOpt(); showMapFloor(1); mapFloor = 1; const ready = upgrade();
 renderer.setAnimationLoop(frame);
-Object.assign(window, { renderer, scene, __t: { ready, get real() { return real; }, pos, items, doors, drawers, walk, ground, goTo, ROOMS, setMap, dropInto, evItems, found, opt, applyOpt, setTorch, solids, boxes, push, get mode() { return mode; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, hands, world, camera, get snd() { return snd; }, get actx() { return actx; }, get comfort() { return { dark: wallDark, edge: shadeU.edge.value, blink: shadeU.blink.value, panel: panel?.title }; }, closePanel } });
+Object.assign(window, { renderer, scene, __t: { ready, get real() { return real; }, pos, items, doors, drawers, walk, ground, goTo, ROOMS, setMap, dropInto, evItems, found, opt, applyOpt, setTorch, solids, boxes, push, get mode() { return mode; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, hands, world, camera, get snd() { return snd; }, get actx() { return actx; }, get mapView() { return { ...mv_, floor: mapFloor, hover: mapHover?.name, sign: mapSign.visible, hot: signHot.length }; }, get comfort() { return { dark: wallDark, edge: shadeU.edge.value, blink: shadeU.blink.value, panel: panel?.title }; }, closePanel } });
