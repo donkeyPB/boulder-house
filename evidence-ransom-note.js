@@ -1,5 +1,5 @@
 // Three overlapping handwritten sheets on a lower tread of the spiral stair. Scribble marks only, no readable words.
-import { box, join } from './house.js?v=8';
+import { box, join } from './house.js?v=9';
 
 // spiral tread 2 (of 16): mid angle and top height, matching house.js
 const A = (120 + 300 * (2.5 / 16)) * Math.PI / 180, R = .7 * 22.7;

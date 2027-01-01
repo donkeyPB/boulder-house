@@ -9,6 +9,7 @@ export const page = {
     ['Decorated from 1996 photos', 'Kitchen, spiral stair hall, JonBenét’s room, Burke’s room, the parents’ bedroom, the laundry landing and the basement train room.'],
     ['Decorated from written accounts', 'Living room and dining room. Their fixed features also draw on later listing descriptions.'],
     ['Best guesses', 'Study, sunroom, front hall, playroom, guest rooms, bathrooms, garage and mudroom. We found no photos of them from 1996.'],
+    ['The outside', 'The front is modelled on a press photo taken eight days later: the brick and half-timbered gables, arched porch, ivy, stone terraces, wreaths and candy canes. The north, south and back sides follow the floor plan and written descriptions; we found no photos of them from that time. Neighboring houses, trees and lamps are simple stand-ins.'],
     ['What is invented', 'The toys, clothes, books and other clutter are ordinary stand-ins. Only marked evidence comes from the record. This is a model, not a survey.']
   ],
   sources: [

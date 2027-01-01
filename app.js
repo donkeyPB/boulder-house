@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { makeSound } from './sound.js?v=8';
+import { makeSound } from './sound.js?v=9';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildHouse, join, box, paint, mx, mz, LEVEL, LEVEL_NAMES, ROOMS, WALL_H, solids, boxes, drawersSpec, ground, surfaces, roomAt, levelOf } from './house.js?v=8';
-import { makeLooks } from './looks.js?v=8';
-import { loadReal } from './real.js?v=8';
-import { evidence, notebookPages } from './evidence.js?v=8';
-import { makeInteract } from './interact.js?v=8';
-import * as pBase from './props-basement.js?v=8';
-import * as pMain from './props-main.js?v=8';
-import * as pUp from './props-upstairs.js?v=8';
+import { buildHouse, join, box, paint, mx, mz, LEVEL, LEVEL_NAMES, ROOMS, WALL_H, solids, boxes, drawersSpec, ground, surfaces, roomAt, zoneAt, levelOf } from './house.js?v=9';
+import { ZONES, DOORS, LAMP as OUTLAMP, outFloor } from './outside.js?v=9';
+import { makeLooks } from './looks.js?v=9';
+import { loadReal } from './real.js?v=9';
+import { evidence, notebookPages } from './evidence.js?v=9';
+import { makeInteract } from './interact.js?v=9';
+import * as pBase from './props-basement.js?v=9';
+import * as pMain from './props-main.js?v=9';
+import * as pUp from './props-upstairs.js?v=9';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bhd-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bhd-' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -28,7 +29,7 @@ let pace = store.get('pace6', 0); renderer.xr.setFoveation([.35, .7, 1][pace]); 
 $('c').addEventListener('webglcontextrestored', () => location.reload()); // baked reflections can't be rebuilt in place
 const scene = new THREE.Scene();
 const NIGHT = new THREE.Color(0x0b1714);
-scene.background = NIGHT;
+scene.background = NIGHT; const NIGHTSKY = new THREE.Color(0x060b14);
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, .05, 90);
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 const hemi = new THREE.HemisphereLight(0xfff4e0, 0xa59c8c, 1), sun = new THREE.DirectionalLight(0xffe9c8, 1);
@@ -62,7 +63,7 @@ const doors = house.doors.map(d => {
     box(d.W, 2.04, .045, d.W / 2, 1.03, 0, d.col), ...[.55, 1.45].flatMap(y => [-1, 1].map(s => box(d.W * .62, .62, .012, d.W / 2, y, s * .026, new THREE.Color(d.col).multiplyScalar(.86).getHex()))),
     ...[-1, 1].map(s => paint(new THREE.SphereGeometry(.035, 10, 8).translate(d.W - .08, 1, s * .065), 0xb08d44))])));
   floors[d.level].add(piv);
-  const o = { kind: 'door', node: leaf, d, open: !d.shut, t: d.shut ? 0 : 1, label: d.fixed ? 'Outside door' : 'Door' };
+  const o = { kind: 'door', node: leaf, d, open: !d.shut, t: d.shut ? 0 : 1, label: d.ext || d.fixed ? 'Outside door' : 'Door' };
   o.goal = o.t; o.sign = 1; o.piv = piv; o.slack = .1; Object.defineProperty(o, 'open', { get: () => o.goal > .5, set: v => { o.goal = v ? 1 : 0; } });
   o.swing = d.level === 1 && Math.abs(d.hinge[0] - mx(255)) < .1 ? 1.1 : 1.75; leaf.rotation.y = o.t * o.swing; tag(leaf, o); return o;
 });
@@ -126,11 +127,13 @@ function textSprite(t) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ toneMapped: false, map: x, depthTest: false, transparent: true })); s.scale.set(c.width / 72, 1, 1); s.renderOrder = 5; return s;
 }
 const roomTags = ROOMS.map(r => { const s = textSprite(r.name); const w = (r.r[0] + r.r[2]) / 2, d = (r.r[1] + r.r[3]) / 2; s.position.set(mx(w), LEVEL[r.level] + 2.9, mz(d)); s.userData.room = r; s.visible = false; const k = Math.min(.95, .5 + Math.min(r.r[2] - r.r[0], r.r[3] - r.r[1]) / 190); s.scale.multiplyScalar(k); floors[r.level].add(s); return s; });
+for (const z of ZONES) { const s = textSprite(z.name); s.position.set(z.tag[0], 2.9, z.tag[1]); s.userData.room = z; s.visible = false; s.scale.multiplyScalar(.85); floors[1].add(s); roomTags.push(s); }
 const youPin = new THREE.Mesh(new THREE.ConeGeometry(.35, 1, 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false, color: 0xffffff, depthTest: false })); youPin.renderOrder = 6; youPin.visible = false; world.add(youPin);
 
 /* ---------- player ---------- */
 const pos = new THREE.Vector3(mx(640), 0, mz(460)); let yaw = Math.PI / 2, pitch = -.05, mode = 'menu', eye = 1.6;
 const R = .2, V = () => new THREE.Vector3();
+const zoneNow = () => zoneAt(pos.x, pos.z, pos.y), lvl = () => zoneNow() ? 1 : levelOf(pos.y); // the garden belongs to the main floor
 function push(p, y) {
   const lo = y + .4, hi = y + 1.45;
   for (let k = 0; k < 2; k++) {
@@ -162,9 +165,10 @@ function clearRun(a, room) { // metres of open floor in a direction, stopping at
     if (segBlocked(pos, new THREE.Vector3(x, pos.y + 1, z))) return inside + (d - inside) * .5;
     if (boxes.some(b => b.y0 < e && b.y1 > e && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)) return inside + (d - inside) * .5; }
   return inside + (9 - inside) * .5; }
-function goTo(room) { pos.copy(room.spot); const p = pos.clone(); push(p, pos.y); if (ground(p.x, p.z, pos.y) !== null) pos.copy(p);
+function goTo(room) { if (room.out) { pos.set(...room.spot); pos.y = ground(pos.x, pos.z, pos.y) ?? pos.y; yaw = room.yaw; pitch = .04; if (inVR()) { turnRig(yaw - headYaw()); seatRig(); } return; } pos.copy(room.spot); const p = pos.clone(); push(p, pos.y); if (ground(p.x, p.z, pos.y) !== null) pos.copy(p);
+  const FACE = { 'Sunroom': 0, 'Powder room': 2, 'Stair passage': 1, 'Burke’s bath': 0, 'Family bath': 2, 'South bath': 1 }[room.name]; // small rooms: look at the fixtures, not a blank wall
   // face the longest clear view that stays inside the room
-  let best = -1; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; let n = 9; for (const o of [-.3, 0, .3]) n = Math.min(n, clearRun(a + o, room)); if (n > best + .05) { best = n; yaw = a; } } pitch = -.12;
+  let best = -1; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; let n = 9; for (const o of [-.3, 0, .3]) n = Math.min(n, clearRun(a + o, room)); if (n > best + .05) { best = n; yaw = a; } } if (FACE !== undefined) yaw = FACE * Math.PI / 2; pitch = -.12;
   if (inVR()) { turnRig(yaw - headYaw()); seatRig(); } }
 
 /* ---------- sound: starts on the first press, as browsers require ---------- */
@@ -179,7 +183,8 @@ function startSound() {
 let actx = null; document.addEventListener('visibilitychange', () => { if (actx && !inVR()) document.hidden ? actx.suspend() : actx.resume(); });
 for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (actx && actx.state !== 'running' && !document.hidden) actx.resume(); });
 function floorKind() { // what's underfoot
-  const l = levelOf(pos.y), off = Math.min(...LEVEL.map(y => Math.abs(y - pos.y))), n = roomName;
+  if (zoneNow()) return outFloor(pos.x, pos.z);
+  const l = lvl(), off = Math.min(...LEVEL.map(y => Math.abs(y - pos.y))), n = roomName;
   if (off > .06) return /Spiral|Laundry landing/.test(n) ? 'metal' : 'wood';
   if (/bath|Powder|Kitchen|Laundry$/.test(n)) return 'tile'; if (l === 0) return n === 'Train room' ? 'carpet' : 'concrete'; if (n === 'Garage') return 'concrete'; return l >= 2 ? 'carpet' : 'wood';
 }
@@ -188,7 +193,7 @@ function soundStep() {
   if (!snd) return; const head = inVR() ? headPos() : camera.getWorldPosition(V());
   if (mode === 'walk') { const d = Math.hypot(pos.x - lastStep.x, pos.z - lastStep.z); // measured from the last footfall, so leaning or swaying in VR makes no steps
     if (d > 1.5) { if (lastStep.x < 1e8) snd.step(floorKind(), opt.sound === 'off' ? 0 : .8); lastStep.copy(pos); } else if (d > .68) { lastStep.copy(pos); if (opt.sound !== 'off') snd.step(floorKind(), keys.ShiftLeft ? 1.2 : 1); } }
-  snd.ear(head, headDir()); snd.update({ music: opt.music === 'off' ? false : opt.music, sound: opt.sound !== 'off', quiet: roomName === 'Storage cellar' && mode === 'walk', level: levelOf(pos.y), at: mode === 'walk' ? pos : null });
+  snd.ear(head, headDir()); snd.update({ music: opt.music === 'off' ? false : opt.music, sound: opt.sound !== 'off', quiet: roomName === 'Storage cellar' && mode === 'walk', level: lvl(), out: mode === 'walk' && !!zoneNow(), at: mode === 'walk' ? pos : null });
 }
 
 /* ---------- actions ---------- */
@@ -203,7 +208,7 @@ function inspect(o) {
 function use(o, p) {
   if (o.kind === 'gadget') return o.use(p || spotOf(o));
   if (o.kind === 'cup') { o.goal = o.goal > .5 ? 0 : 1; if (o.goal && o.t === 0) sfx('cupboard', spotOf(o), true); return; }
-  if (o.kind === 'door') { if (o.d.fixed) { sfx('locked', spotOf(o)); return say('Locked. This model ends at the outside walls.'); } o.open = !o.open; o.d.solid.off = true; if (o.open) sfx('doorOpen', spotOf(o)); }
+  if (o.kind === 'door') { if (o.d.fixed) { sfx('locked', spotOf(o)); return say('Locked.'); } if (o.d.ext && !real?.out) { sfx('locked', spotOf(o)); return say('Locked. The outside needs the detailed house.'); } o.open = !o.open; o.d.solid.off = true; if (o.open) sfx('doorOpen', spotOf(o)); }
   else if (o.kind === 'drawer') { o.open = !o.open; sfx('drawer', spotOf(o), o.open); }
 }
 function lift(o, holder) { if (o.held) o.held.item = null; o.held = holder; holder.item = o; o.falling = false; o.vy = 0; o.vel = null; world.attach(o.node); sfx('pick', spotOf(o), PAPER.test(o.p.name)); }
@@ -212,12 +217,12 @@ function release(o, vel, spin) {
   o.node.scale.setScalar(1); o.w = spin || V();
   if (o.held) o.held.item = null; o.held = null; o.falling = true; o.vel = vel || V(); o.vy = o.vel.y;
   if (!vel) { const e = new THREE.Euler().setFromQuaternion(o.node.quaternion, 'YXZ'); o.node.quaternion.setFromEuler(new THREE.Euler(0, e.y, 0)); } // set down upright; thrown things tumble
-  const l = levelOf(o.node.position.y); floors[l].attach(o.node); o.level = l;
+  const q_ = o.node.position, l = zoneAt(q_.x, q_.z, q_.y) ? 1 : levelOf(q_.y); floors[l].attach(o.node); o.level = l;
 }
 function support(x, z, y) { let b = -99; for (const s of surfaces(x, z)) if (s <= y + .05 && s > b) b = s; for (const q of boxes) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && q.y1 <= y + .08 && q.y1 > b) b = q.y1; return b; }
 function reset() { items.forEach(restore); act.clearMarks(); found.clear(); store.set('found', []); evItems.forEach(o => o.label = o.p.plain || o.p.name); say('Everything is back in place and the notebook is empty.'); }
 
-const act = makeInteract({ world, floors, active, looks, sfx, getSnd: () => snd, opt, glow: GLOW, say, segBlocked: (a, b) => segBlocked(a, b), support, lift, relight: () => light(), mode: () => mode, eye: () => inVR() ? headPos() : camera.position.clone(), near: (p, d) => Math.hypot(p.x - pos.x, p.z - pos.z) < d && Math.abs(p.y - pos.y - 1) < 2.6, seenRoom: (i, l) => !real || i < 0 || seen.has(i) || ROOMS[i].level !== levelOf(pos.y) });
+const act = makeInteract({ world, floors, active, looks, sfx, getSnd: () => snd, opt, glow: GLOW, say, segBlocked: (a, b) => segBlocked(a, b), support, lift, relight: () => light(), mode: () => mode, eye: () => inVR() ? headPos() : camera.position.clone(), near: (p, d) => Math.hypot(p.x - pos.x, p.z - pos.z) < d && Math.abs(p.y - pos.y - 1) < 2.6, seenRoom: (i, l) => !real || i < 0 || seen.has(i) || ROOMS[i].level !== lvl() });
 { let k = 0; for (const o of evItems) if (found.has(o.p.id)) { o.home.y = o.home.y; world.updateMatrixWorld(true); act.marker(o, ++k); } }
 
 /* ---------- panels: one description, drawn as HTML or on a canvas in VR ---------- */
@@ -298,7 +303,7 @@ function showMapFloor(l) {
   roomTags.forEach(s => s.visible = mode === 'map' && s.userData.room.level === mapFloor);
   evItems.forEach(o => o.pin.visible = mode === 'map' && found.has(o.p.id));
   [...$('floors').children].forEach((b, i) => b.setAttribute('aria-pressed', i === mapFloor));
-  youPin.visible = mode === 'map' && levelOf(pos.y) === mapFloor;
+  youPin.visible = mode === 'map' && lvl() === mapFloor;
   if (inVR() && mode === 'map') { placeDollhouse(); }
 }
 const mv_ = { zoom: 1, spin: 0, f: new THREE.Vector3(), lift: 0 }; // VR map view: size, turn, and the spot of the house held in front of you
@@ -355,7 +360,7 @@ function setMap(v) { endAim();
   youPin.position.set(pos.x, pos.y + 2.8, pos.z); youPin.rotation.y = inVR() ? headYaw() : yaw;
   if (!v) { roomTags.forEach(t => t.userData.k && t.scale.copy(t.userData.k)); mapSign.visible = false; mapHover = null; grab = null; signKey = ''; }
   if (inVR()) { if (!v) { world.scale.setScalar(1); world.position.set(0, 0, 0); world.rotation.set(0, 0, 0); } mapT = v ? 1 : 0; }
-  showMapFloor(levelOf(pos.y)); light(); if (v) sfx('map', true); if (v && !inVR()) say('Tap a room to go there. Drag to move the map.', 4);
+  showMapFloor(lvl()); light(); if (v) sfx('map', true); if (v && !inVR()) say('Tap a room to go there. Drag to move the map.', 4);
 }
 function dropInto(room) { sfx('map', false); lastStep.set(1e9, 0, 0); setMap(false); goTo(room); say(room.name, 1.6); }
 
@@ -371,7 +376,7 @@ const rayY = () => ray.ray.origin.y - 1.2;
 function pickRoom(full) { // full: also say how far away the hit is
   ray.far = 200; const t = ray.intersectObjects(roomTags.filter(s => s.visible), false)[0]; if (t) return full ? { room: t.object.userData.room, d: t.distance } : t.object.userData.room;
   const h = ray.intersectObject(floors[mapFloor].userData.mesh, false)[0]; if (!h) return null;
-  const p = world.worldToLocal(h.point.clone()), rm = roomAt(p.x, p.z, LEVEL[mapFloor]); return full ? { room: rm, d: h.distance } : rm;
+  const p = world.worldToLocal(h.point.clone()), rm = roomAt(p.x, p.z, LEVEL[mapFloor]) || (mapFloor === 1 && real?.out ? zoneAt(p.x, p.z, 0) : null); return full ? { room: rm, d: h.distance } : rm;
 }
 
 /* ---------- touch, mouse, keyboard ---------- */
@@ -497,7 +502,7 @@ function poke(h, tip, dt) { // touch things: press switches and piano keys, push
   let on = null; for (const g of act.list) if (g.touch && g.node.visible) { const p = g.node.worldToLocal(tip.clone()); if (g.pad) p.sub(g.pad.position); if (Math.abs(p.x) < g.size[0] / 2 && Math.abs(p.y) < g.size[1] / 2 && Math.abs(p.z) < g.size[2] / 2) { on = g; break; } }
   if (on && on !== h.on) { on.use(tip); buzz(h, .6, 30); } h.on = on;
   const sp = h.vel.length(), fist = h.src?.gamepad?.buttons[1]?.pressed; // a fist or a swipe pushes things; a reaching hand doesn't
-  if (sp > (fist ? .35 : 1.3)) for (const o of items) { if (o.ev || o.held || o.falling || o.p.fixed || o.level !== levelOf(pos.y)) continue; const c = o.node.position; if (Math.abs(c.x - tip.x) > .4 || Math.abs(c.z - tip.z) > .4) continue; const s = o.p.size, d = Math.hypot(c.x - tip.x, c.z - tip.z); if (d < (s[0] + s[2]) / 4 + .03 && tip.y > c.y - .02 && tip.y < c.y + s[1] + .03) { act.knock(o, h.vel.clone().multiplyScalar(.75).clampLength(0, 3)); sfx('thump', c, .35); buzz(h, .35, 20); } }
+  if (sp > (fist ? .35 : 1.3)) for (const o of items) { if (o.ev || o.held || o.falling || o.p.fixed || o.level !== lvl()) continue; const c = o.node.position; if (Math.abs(c.x - tip.x) > .4 || Math.abs(c.z - tip.z) > .4) continue; const s = o.p.size, d = Math.hypot(c.x - tip.x, c.z - tip.z); if (d < (s[0] + s[2]) / 4 + .03 && tip.y > c.y - .02 && tip.y < c.y + s[1] + .03) { act.knock(o, h.vel.clone().multiplyScalar(.75).clampLength(0, 3)); sfx('thump', c, .35); buzz(h, .35, 20); } }
 }
 let fresh = true;
 function vrStep(dt) {
@@ -578,7 +583,7 @@ const STAIRS = { 'Stair landing': [1], 'Front hall': [0, 2], 'Vestibule': [2], '
 const CAMQ = new THREE.Quaternion();
 const slots = [0, 1, 2, 3].map(() => ({ i: -1, w: 0 })); let lampT = 0, best = [];
 function lampStep(dt) { // hand the four glint slots to the nearest, brightest lamps, fading so nothing pops
-  const L = real.lamps; if ((lampT -= dt) < 0) { lampT = .2; const e = inVR() ? headPos() : camera.position; best = L.map((q, i) => [q[4] / (.6 + (q[1] - e.x) ** 2 + (-q[2] - e.z) ** 2 + (LEVEL[q[0]] + q[3] - e.y) ** 2), i]).filter(q => L[q[1]][0] === levelOf(pos.y)).sort((a, b) => b[0] - a[0]).slice(0, 4).map(q => q[1]); }
+  const L = real.lamps; if ((lampT -= dt) < 0) { lampT = .2; const e = inVR() ? headPos() : camera.position; best = L.map((q, i) => [q[4] / (.6 + (q[1] - e.x) ** 2 + (-q[2] - e.z) ** 2 + (LEVEL[q[0]] + q[3] - e.y) ** 2), i]).filter(q => L[q[1]][0] === lvl()).sort((a, b) => b[0] - a[0]).slice(0, 4).map(q => q[1]); }
   slots.forEach((s, k) => { const keep = best.includes(s.i); s.w += ((keep ? 1 : 0) - s.w) * Math.min(1, dt * 5); if (!keep && s.w < .03) { const n = best.find(i => !slots.some(q => q.i === i)); s.i = n ?? -1; s.w = 0; if (n !== undefined) { const q = L[n]; real.uLamp.value[k].set(q[1], LEVEL[q[0]] + q[3], -q[2]); } }
     const q = L[s.i], c = q?.[6] || [1, .72, .44]; q ? real.uLampI.value[k].set(...c).multiplyScalar(s.w * lampRoom(s.i) * q[4] * 1.5) : real.uLampI.value[k].set(0, 0, 0); });
 }
@@ -597,14 +602,27 @@ function addHalos(list) {
   for (const [l, x, y, z, p, r, c] of list) { if (z > 2.1) continue; const ceil = z > 1.9, s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, color: new THREE.Color(...(c || [1, .68, .36])), opacity: 0 }));
     s.position.set(x, LEVEL[l] + z, -y); s.scale.setScalar(SIZE(p) * (ceil ? 1.1 : .9)); s.userData = { level: l, room: ROOMS.indexOf(roomAt(x, -y, LEVEL[l] + .1)), base: c && c[1] < .5 ? .5 : ceil ? .2 : .26, fire: !!(c && c[1] < .5) }; s.renderOrder = 3; world.add(s); halos.push(s); }
 }
-let seenKey = '', seen = new Set();
+let seenKey = '', seen = new Set(), outVis = false;
+const DW = DOORS.map(d => ({ ...d, i: ROOMS.findIndex(r => r.name === d.room), o: doors.filter(o => o.d.ext).sort((a, b) => Math.hypot(a.d.hinge[0] - d.x, a.d.hinge[2] - d.z) - Math.hypot(b.d.hinge[0] - d.x, b.d.hinge[2] - d.z))[0] }));
+const openDoors = () => DW.filter(d => d.o.t > 0 || d.o.goal > 0);
+// rooms on the lines of sight from here through an open outside door
+function throughDoor(d) {
+  const out = new Set([d.i]), px = d.face[1] ? 1 : 0, pz = d.face[0] ? 1 : 0;
+  for (let k = -4; k <= 4; k++) for (const lean of [-.35, 0, .35]) { const gx = d.x + px * k * .115, gz = d.z + pz * k * .115, ox = pos.x + px * lean, oz = pos.z + pz * lean; let vx = gx - ox, vz = gz - oz; const L = Math.hypot(vx, vz) || 1; vx /= L; vz /= L;
+    let p = V().set(gx, 1.5, gz); for (let t = .25; t < 22; t += .25) { const q = V().set(gx + vx * t, 1.5, gz + vz * t); if (t > .5 && segBlocked(p, q)) break; const i = ROOMS.indexOf(roomAt(q.x, q.z, .1)); if (i >= 0) out.add(i); p = q; } }
+  return [...out];
+}
+// the outside is drawn when you're in it, or when an open door shows it
+function seeOut() { if (!real?.out) return; const zn = zoneNow(), vis = mode === 'walk' && (!!zn || lvl() === 1 && openDoors().some(d => seen.has(d.i))); if (vis !== outVis) { outVis = vis; seenKey = ''; } real.out.visible = vis; if (vis) { const w = new Set(zn ? [0, 1, 2, 3, 4, 5, 6, 7, 8, ...(pos.x > 12 && pos.z < 2 ? [] : [9])] : openDoors().filter(d => seen.has(d.i)).flatMap(d => d.room === 'Vestibule' ? [0, 4, 5] : d.room === 'Pantry hall' ? [1, 6] : [2, 3, 7, 8, 9])); for (const m of real.out.userData.parts) m.visible = w.has(m.userData.sector); } if (vis) { const sky = real.out.userData.sky; sky.position.set(pos.x, 0, pos.z); sky.updateMatrixWorld(true); } scene.background = vis ? NIGHTSKY : NIGHT; }
 function seeRooms(l, also) {
-  const near = [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]].map(([a, b]) => ROOMS.indexOf(roomAt(pos.x + a, pos.z + b, pos.y))).filter(i => i >= 0), cell = l + '_' + Math.round(pos.x * 2) + '_' + Math.round(pos.z * 2), key = cell + '|' + near + '|' + also + (Math.abs(pos.y - LEVEL[l]) > .25);
-  if (key === seenKey) return; seenKey = key; seen = new Set([...near, ...(real.cells[cell] || near.flatMap(i => real.pvs[i]))]); halos.forEach(h => { h.visible = h.userData.level === l && (h.userData.room < 0 || seen.has(h.userData.room)); });
+  const near = [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]].map(([a, b]) => ROOMS.indexOf(roomAt(pos.x + a, pos.z + b, pos.y))).filter(i => i >= 0), cell = l + '_' + Math.round(pos.x * 2) + '_' + Math.round(pos.z * 2), key = cell + '|' + near + '|' + also + openDoors().map(d => d.room) + (Math.abs(pos.y - LEVEL[l]) > .25);
+  if (key === seenKey) return; seenKey = key; seen = new Set([...near, ...(real.cells[cell] || near.flatMap(i => real.pvs[i]))]); halos.forEach(h => { h.visible = h.userData.level === 'out' ? !!outVis : h.userData.level === l && (h.userData.room < 0 || seen.has(h.userData.room)); });
+  const zn = zoneNow(); if (zn) seen = new Set(openDoors().filter(d => Math.hypot(d.x - pos.x, d.z - pos.z) < 15 && (pos.x - d.x) * d.face[0] + (pos.z - d.z) * d.face[1] > -.6).flatMap(throughDoor));
+  if (zn) halos.forEach(h => { h.visible = h.userData.level === 'out' || h.userData.level === 1 && seen.has(h.userData.room); });
   const spots = [pos, ...[...seen].filter(i => STAIRS[ROOMS[i].name] && Math.hypot(ROOMS[i].spot.x - pos.x, ROOMS[i].spot.z - pos.z) < 11).map(i => ROOMS[i].spot)];
   const climbing = Math.abs(pos.y - LEVEL[l]) > .25; // from a level floor only the stairwell itself shows; on the stairs you can look into the rooms around it
   for (const i of [l, ...also]) { const well = new Set(ROOMS.flatMap((r, k) => r.level === i && STAIRS[r.name]?.includes(l) ? climbing ? [k, ...real.pvs[k]] : [k] : []));
-    for (const m of real.parts[i]) { const u = m.userData; m.visible = i === l ? u.room < 0 || seen.has(u.room) : (u.room < 0 || well.has(u.room)) && spots.some(s => Math.abs(u.cx - s.x) < u.hx + 4.5 && Math.abs(u.cz - s.z) < u.hz + 4.5); } }
+    for (const m of real.parts[i]) { const u = m.userData; m.visible = zn ? i === 1 && seen.has(u.room) : i === l ? u.room < 0 || seen.has(u.room) : (u.room < 0 || well.has(u.room)) && spots.some(s => Math.abs(u.cx - s.x) < u.hx + 4.5 && Math.abs(u.cz - s.z) < u.hz + 4.5); } }
 }
 function frame() { window.__fs = performance.now();
   timer.update(); const dt = Math.min(Math.max(timer.getDelta(), 0), .05);
@@ -615,13 +633,14 @@ function frame() { window.__fs = performance.now();
   if (inVR()) { paceStep(); vrStep(dt); comfortStep(dt); } else flatStep(dt);
   clues(dt); soundStep();
   if (sayT > 0 && (sayT -= dt) <= 0) { $('say').hidden = true; toast.visible = false; }
-  if (mode === 'walk') { const r = roomAt(pos.x, pos.z, pos.y), n = r ? r.name : ''; if (n && n !== roomName) { roomName = n; if (!real) light(); if (real) { const i = ROOMS.indexOf(r); scene.environment = real.envs[i]; real.setRoom(i, LEVEL[r.level], WALL_H[r.level]); } $('where').textContent = n; const s = document.createElement('span'); s.textContent = LEVEL_NAMES[levelOf(pos.y)]; $('where').append(s); if (n === 'Storage cellar') say('JonBenét was found in this room.', 5); }
-    const l = levelOf(pos.y); const also = !real ? STAIRS[roomName] || [] : [...new Set([...(STAIRS[roomName] || []), ...[...seen].flatMap(i => ROOMS[i].level === l ? STAIRS[ROOMS[i].name] || [] : [])])]; floors.forEach((f, i) => { f.visible = i === l || also.includes(i);
+  if (mode !== 'walk') seeOut();
+  if (mode === 'walk') { const zn = zoneNow(), r = zn || roomAt(pos.x, pos.z, pos.y), n = r ? r.name : ''; if (n && n !== roomName) { roomName = n; if (!real) light(); if (real) { const i = ROOMS.indexOf(r); if (zn) { if (real.outEnv) scene.environment = real.outEnv; real.setRoom(-1); } else { scene.environment = real.envs[i]; real.setRoom(i, LEVEL[r.level], WALL_H[r.level]); } } $('where').textContent = n; const s = document.createElement('span'); s.textContent = zn ? 'Outside, 1996' : LEVEL_NAMES[lvl()]; $('where').append(s); if (n === 'Storage cellar') say('JonBenét was found in this room.', 5); }
+    const l = lvl(); const also = zn ? [] : !real ? STAIRS[roomName] || [] : [...new Set([...(STAIRS[roomName] || []), ...[...seen].flatMap(i => ROOMS[i].level === l ? STAIRS[ROOMS[i].name] || [] : [])])]; floors.forEach((f, i) => { f.visible = i === l || also.includes(i);
     });
-    if (real) seeRooms(l, also); }
-  for (const o of items) { const q = o.node.position; if (o.seenAt !== q.x + q.z) { o.seenAt = q.x + q.z; o.room = o.p.onDoor ? ROOMS.findIndex(r => r.name === 'Boiler room') : ROOMS.indexOf(roomAt(q.x, q.z, LEVEL[o.level ?? o.p.level] + .1)); o.node.traverse(m => { if (m.isMesh) { m.userData.room = o.room; if (real && m.userData.r) real.assign(m); } }); } o.node.visible = o.p.onDoor || mode !== 'walk' || !!o.held || o.falling || (!real || o.room < 0 || seen.has(o.room) || ROOMS[o.room].level !== levelOf(pos.y)) && Math.hypot(q.x - pos.x, q.z - pos.z) < (o.ev ? 9 : 6.5); }
+    if (real) { seeRooms(l, also); seeOut(); } }
+  for (const o of items) { const q = o.node.position; if (o.seenAt !== q.x + q.z) { o.seenAt = q.x + q.z; o.room = o.p.onDoor ? ROOMS.findIndex(r => r.name === 'Boiler room') : ROOMS.indexOf(roomAt(q.x, q.z, LEVEL[o.level ?? o.p.level] + .1)); o.node.traverse(m => { if (m.isMesh) { m.userData.room = o.room; if (real && m.userData.r) real.assign(m); } }); } o.node.visible = o.p.onDoor || mode !== 'walk' || !!o.held || o.falling || (!real || o.room < 0 || seen.has(o.room) || ROOMS[o.room].level !== lvl()) && Math.hypot(q.x - pos.x, q.z - pos.z) < (o.ev ? 9 : 6.5); }
   if (real && mode === 'walk') lampStep(dt);
-  { const k = { on: 1, dim: .4, off: 0 }[opt.lights] * (mode === 'map' ? 0 : 1), t = performance.now() / 1000; for (const h of halos) if (h.visible) h.material.opacity = h.userData.base * k * (real && h.userData.room >= 0 && !h.isPoints && !h.userData.fire ? real.roomL[h.userData.room] : 1) * (h.userData.fire ? +act.list.fire.lit() : h.isPoints ? act.list.tree(t) : 1) * (h.userData.fire ? .8 + .13 * Math.sin(t * 9.1) + .09 * Math.sin(t * 23.7) : 1); }
+  { const k = { on: 1, dim: .4, off: 0 }[opt.lights] * (mode === 'map' ? 0 : 1), t = performance.now() / 1000; for (const h of halos) if (h.visible) h.material.opacity = h.userData.base * (h.userData.level === 'out' ? mode === 'map' ? 0 : 1 : k) * (real && h.userData.room >= 0 && !h.isPoints && !h.userData.fire ? real.roomL[h.userData.room] : 1) * (h.userData.fire ? +act.list.fire.lit() : h.isPoints ? act.list.tree(t) : 1) * (h.userData.fire ? .8 + .13 * Math.sin(t * 9.1) + .09 * Math.sin(t * 23.7) : 1); }
   renderer.render(scene, camera);
 }
 function flatStep(dt) {
@@ -657,11 +676,11 @@ async function upgrade() {
     { const p = R.items.get('PANESP') || R.items.get('PANES'); if (p) R.floors.forEach((f, l) => 0) || world.add(p); }
     const swap = (node, id, tweak) => { const m = R.clone(id); if (!m) return false; const old = node.children.find(c => c.isMesh && c.userData.look); if (old) { node.remove(old); active.splice(active.indexOf(old), 1); } const g = new THREE.Group(); g.add(m); tweak?.(g); node.add(g); R.dress(g); g.traverse(o => { if (o.isMesh) o.updateMatrix(); }); return g; };
     for (const o of items) { const g = swap(o.node, o.p.id); if (g) g.traverse(m => { if (m.isMesh) { m.userData.act = o; active.push(m); } }); }
-    for (const o of doors) { const g = swap(o.node, 'door', g => { g.scale.set(o.d.W, 1, 1); g.position.y = .01; }); if (g) g.traverse(m => { if (m.isMesh) { m.userData.act = o; active.push(m); } }); }
+    for (const o of doors) { const g = swap(o.node, !o.d.ext ? 'door' : o.d.hinge[0] > 11 ? 'door-front' : 'door-back', g => { g.scale.set(o.d.W, 1, 1); g.position.y = .01; }); if (g) g.traverse(m => { if (m.isMesh) { m.userData.act = o; active.push(m); } }); }
     for (const o of drawers) { const s = o.s, ang = Math.atan2(s.dir[0], s.dir[1]); const old = o.node.children.find(c => c.isMesh); uvBox(old.geometry); old.geometry.setDrawRange(0, old.geometry.attributes.position.count - 36); old.userData.r = ['wood', 'I', 0]; old.userData.look = false; R.dress(old);
       const m = R.clone('drawer-front'); if (m) { const g = new THREE.Group(); g.add(m); g.scale.set(s.w, s.h / .22, 1); g.rotation.y = ang; g.position.set(s.dir[0] * (s.d / 2 + .012), 0, s.dir[1] * (s.d / 2 + .012)); o.node.add(g); R.dress(g); g.traverse(q => { if (q.isMesh) { q.userData.act = o; active.push(q); } }); } }
     for (const o of items) if (!R.items.has(o.p.id)) o.node.traverse(m => { if (m.isMesh && m.userData.look) { m.userData.r = ['gloss', 'I', 0]; m.userData.look = false; R.dress(m); } });
-    act.realize(R); addHalos(R.lamps); real = R; items.forEach(o => { o.seenAt = null; }); world.updateMatrixWorld(true); applyOpt(); roomName = '';
+    act.realize(R); addHalos(R.lamps); if (R.out) { world.add(R.out); R.out.visible = false; for (const [x, y, z, p] of OUTLAMP) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, color: new THREE.Color(1, .66, .34), opacity: 0 })); s.position.set(x, z, -y); s.scale.setScalar(p > 40 ? 2.6 : p > 20 ? 1.5 : p > 5 ? 1 : .42); s.userData = { level: 'out', room: -1, base: p > 5 ? .42 : .55 }; s.renderOrder = 3; world.add(s); halos.push(s); } } real = R; items.forEach(o => { o.seenAt = null; }); world.updateMatrixWorld(true); applyOpt(); roomName = '';
     const r0 = roomAt(pos.x, pos.z, pos.y); scene.environment = R.envs[ROOMS.indexOf(r0)];
     bar.disabled = false; bar.textContent = touch ? 'Start on this screen' : 'Start here';
   } catch (e) { failed = true; console.error(e); bar.disabled = false; bar.textContent = 'Start the simple version'; $('how').textContent = 'The detailed house didn’t load, so this is the plain model. Reload to try again.'; }
