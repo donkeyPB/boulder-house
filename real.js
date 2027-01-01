@@ -11,10 +11,11 @@ export async function loadReal(renderer, progress) {
   const uLevel = { value: 1 }, uOcc = { value: 1 }, disposables = [];
   const files = ['f0.glb', 'f1.glb', 'f2.glb', 'f3.glb', 'items.glb'], names = Object.entries(info.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean));
   const total = files.length * 4 + names.length + 5; let done = 0; const tick = k => { done += k; progress?.(done / total); };
-  const imgs = {}, img = async (key, url) => { const i = new Image(); i.src = url; await i.decode(); imgs[key] = i; tick(1); };
+  const retry = async f => { for (let k = 0; ; k++) try { return await f(k); } catch (e) { if (k > 1) throw e; await new Promise(r => setTimeout(r, 600)); } };
+  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url; })); tick(1); };
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [glbs] = await Promise.all([
-    Promise.all(files.map(f => (f === 'f1.glb' ? Promise.all(['f1-a.bin', 'f1-b.bin'].map(n => fetch(base + n).then(r => { if (!r.ok) throw Error(n); return r.arrayBuffer(); }))).then(async b => loader.parseAsync(await new Blob(b).arrayBuffer(), base)) : loader.loadAsync(base + f)).then(g => (tick(4), g)))),
+    Promise.all(files.map(f => retry(() => f === 'f1.glb' ? Promise.all(['f1-a.bin', 'f1-b.bin'].map(n => fetch(base + n).then(r => { if (!r.ok) throw Error(n); return r.arrayBuffer(); }))).then(async b => loader.parseAsync(await new Blob(b).arrayBuffer(), base)) : loader.loadAsync(base + f)).then(g => (tick(4), g)))),
     ...names.map(n => img(n, base + '' + n + '.webp')), ...[0, 1, 2, 3].map(l => img('light' + l, base + `light${l}.webp`)), img('rooms', base + 'rooms.webp')]);
 
   /* textures: full size for realistic, shrunk for PS3 */
