@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeSound } from './sound.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildHouse, join, box, paint, mx, mz, LEVEL, LEVEL_NAMES, ROOMS, solids, boxes, drawersSpec, ground, surfaces, roomAt, levelOf } from './house.js';
 import { makeLooks } from './looks.js';
@@ -10,7 +11,7 @@ import * as pUp from './props-upstairs.js';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bhd-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bhd-' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
-const opt = Object.assign({ hints: 'full', look: 'real', lights: 'on', turn: 'snap' }, store.get('opt2', {}));
+const opt = Object.assign({ hints: 'full', look: 'real', lights: 'on', turn: 'snap', music: 'on', sound: 'on' }, store.get('opt2', {}));
 let real = null; // the baked house, once it has loaded
 const found = new Set(store.get('found', []));
 const touch = matchMedia('(pointer:coarse)').matches;
@@ -147,20 +148,44 @@ function goTo(room) { pos.copy(room.spot); const p = pos.clone(); push(p, pos.y)
   let best = -1; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; let n = 9; for (const o of [-.3, 0, .3]) n = Math.min(n, clearRun(a + o, room)); if (n > best + .05) { best = n; yaw = a; } } pitch = -.12;
   if (inVR()) { turnRig(yaw - headYaw()); seatRig(); } }
 
+/* ---------- sound: starts on the first press, as browsers require ---------- */
+const CLOCK = [604, 443], FRIDGE = [540, 425], BOILER = [688, 520]; let snd = null; const PAPER = /note|sheet|pad|paper|book|card|photo|letter|magazine|drawing|mail|list/i;
+const sfx = (k, ...a) => { if (snd && opt.sound !== 'off') snd[k](...a); };
+const spotOf = o => o.node.getWorldPosition(V());
+function startSound() {
+  try { if (!snd) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; actx = new C({ latencyHint: 'interactive' }); snd = makeSound(actx); const P = (x, y, l, h) => new THREE.Vector3(mx(x), LEVEL[l] + h, mz(y));
+    snd.place('clock', P(CLOCK[0], CLOCK[1], 1, 1.7), 7); snd.place('hum', P(FRIDGE[0], FRIDGE[1], 1, .9), 6); snd.place('boiler', P(BOILER[0], BOILER[1], 0, .9), 9); }
+    actx.resume(); } catch (e) { console.warn('sound', e); snd = null; }
+}
+let actx = null; document.addEventListener('visibilitychange', () => { if (actx && !inVR()) document.hidden ? actx.suspend() : actx.resume(); });
+for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (actx && actx.state !== 'running' && !document.hidden) actx.resume(); });
+function floorKind() { // what's underfoot
+  const l = levelOf(pos.y), off = Math.min(...LEVEL.map(y => Math.abs(y - pos.y))), n = roomName;
+  if (off > .06) return /Spiral|Laundry landing/.test(n) ? 'metal' : 'wood';
+  if (/bath|Powder|Kitchen|Breakfast|Laundry$/.test(n)) return 'tile'; if (l === 0) return n === 'Train room' ? 'carpet' : 'concrete'; if (n === 'Garage') return 'concrete'; return l >= 2 ? 'carpet' : 'wood';
+}
+const lastStep = new THREE.Vector3(1e9, 0, 0);
+function soundStep() {
+  if (!snd) return; const head = inVR() ? headPos() : camera.getWorldPosition(V());
+  if (mode === 'walk') { const d = Math.hypot(pos.x - lastStep.x, pos.z - lastStep.z); // measured from the last footfall, so leaning or swaying in VR makes no steps
+    if (d > 1.5) { if (lastStep.x < 1e8) snd.step(floorKind(), opt.sound === 'off' ? 0 : .8); lastStep.copy(pos); } else if (d > .68) { lastStep.copy(pos); if (opt.sound !== 'off') snd.step(floorKind(), keys.ShiftLeft ? 1.2 : 1); } }
+  snd.ear(head, headDir()); snd.update({ music: opt.music === 'off' ? false : opt.music, sound: opt.sound !== 'off', quiet: roomName === 'Storage cellar' && mode === 'walk', level: levelOf(pos.y), at: mode === 'walk' ? pos : null });
+}
+
 /* ---------- actions ---------- */
 let sayT = 0;
 function say(t, s = 2.4) { $('say').textContent = t; $('say').hidden = false; sayT = s; if (inVR()) { vrToast(t); } }
 const inVR = () => renderer.xr.isPresenting;
 const itemInfo = o => o.ev ? o.p.card : { title: o.p.name, blocks: [['', o.p.info], ['', 'Set dressing for this model. It is not part of the case.']] };
 function inspect(o) {
-  if (o.ev && !found.has(o.p.id)) { found.add(o.p.id); store.set('found', [...found]); o.label = o.p.name; }
+  if (o.ev && !found.has(o.p.id)) { found.add(o.p.id); store.set('found', [...found]); o.label = o.p.name; sfx('logged'); }
   openPanel(itemInfo(o));
 }
 function use(o) {
-  if (o.kind === 'door') { if (o.d.fixed) return say('Locked. This model ends at the outside walls.'); o.open = !o.open; o.d.solid.off = true; }
-  else if (o.kind === 'drawer') o.open = !o.open;
+  if (o.kind === 'door') { if (o.d.fixed) { sfx('locked', spotOf(o)); return say('Locked. This model ends at the outside walls.'); } o.open = !o.open; o.d.solid.off = true; if (o.open) sfx('doorOpen', spotOf(o)); }
+  else if (o.kind === 'drawer') { o.open = !o.open; sfx('drawer', spotOf(o), o.open); }
 }
-function lift(o, holder) { if (o.held) o.held.item = null; o.held = holder; holder.item = o; o.falling = false; o.vy = 0; o.vel = null; world.attach(o.node); }
+function lift(o, holder) { if (o.held) o.held.item = null; o.held = holder; holder.item = o; o.falling = false; o.vy = 0; o.vel = null; world.attach(o.node); sfx('pick', spotOf(o), PAPER.test(o.p.name)); }
 function restore(o) { o.node.scale.setScalar(1); if (o.held) o.held.item = null; o.held = null; o.falling = false; floors[o.p.level].add(o.node); o.level = o.p.level; o.node.position.copy(o.home); o.node.quaternion.copy(o.homeQ); }
 function release(o, vel) {
   o.node.scale.setScalar(1);
@@ -180,7 +205,7 @@ function bookPanel(page = 0) {
 }
 function optPanel() {
   const pick = (k, list) => list.map(([v, t]) => [t, () => { opt[k] = v; store.set('opt2', opt); applyOpt(); optPanel(); }, opt[k] === v]);
-  openPanel({ title: 'Options', groups: [['Look', pick('look', [['real', 'Realistic'], ['ps3', 'PS3 style']])], ['House lights', pick('lights', [['on', 'On'], ['dim', 'Dim'], ['off', 'Off']])], ['Clues when you’re close', pick('hints', [['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']])], ['Turning in VR', pick('turn', [['snap', 'In steps'], ['smooth', 'Smooth']])], ['Start over', [['Reset everything', () => { reset(); closePanel(); }]]]] });
+  openPanel({ title: 'Options', groups: [['Look', pick('look', [['real', 'Realistic'], ['ps3', 'PS3 style']])], ['House lights', pick('lights', [['on', 'On'], ['dim', 'Dim'], ['off', 'Off']])], ['Clues when you’re close', pick('hints', [['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']])], ['Music', pick('music', [['on', 'On'], ['low', 'Low'], ['off', 'Off']])], ['Sounds', pick('sound', [['on', 'On'], ['off', 'Off']])], ['Turning in VR', pick('turn', [['snap', 'In steps'], ['smooth', 'Smooth']])], ['Start over', [['Reset everything', () => { reset(); closePanel(); }]]]] });
 }
 function applyOpt() {
   if (real) { real.setLook(opt.look); renderer.toneMapping = opt.look === 'ps3' ? THREE.ACESFilmicToneMapping : THREE.AgXToneMapping; renderer.toneMappingExposure = opt.look === 'ps3' ? .95 : 1.22;
@@ -195,8 +220,8 @@ function light() {
   torch.intensity = torchOn && mode !== 'map' ? (real ? (opt.lights === 'on' ? 30 : 38) : opt.lights === 'on' ? 14 : 20) : 0;
 }
 let torchOn = false;
-function setTorch(v) { torchOn = v; $('bTorch').setAttribute('aria-pressed', v); light(); }
-function openPanel(p) { panel = p; inVR() ? drawVR() : drawHTML(); }
+function setTorch(v) { if (v !== torchOn) sfx('click', v); torchOn = v; $('bTorch').setAttribute('aria-pressed', v); light(); }
+function openPanel(p) { if (p.title !== 'Options') sfx('paper'); panel = p; inVR() ? drawVR() : drawHTML(); }
 function closePanel() { panel = null; $('sheet').hidden = true; vrPanel.visible = false; }
 function drawHTML() {
   const s = $('sheet'); s.replaceChildren(); s.hidden = false; s.scrollTop = 0;
@@ -264,9 +289,9 @@ function setMap(v) {
   $('floors').hidden = !v; $('stick').hidden = v || !touch; $('dot').hidden = v || touch;
   youPin.position.set(pos.x, pos.y + 2.8, pos.z); youPin.rotation.y = inVR() ? headYaw() : yaw;
   if (inVR()) { if (!v) { world.scale.setScalar(1); world.position.set(0, 0, 0); world.rotation.set(0, 0, 0); } mapT = v ? 1 : 0; }
-  showMapFloor(levelOf(pos.y)); light(); if (v) say(inVR() ? 'Trigger picks a room. Right stick changes floor.' : 'Tap a room to go there. Drag to move the map.', 4);
+  showMapFloor(levelOf(pos.y)); light(); if (v) sfx('map', true); if (v) say(inVR() ? 'Trigger picks a room. Right stick changes floor.' : 'Tap a room to go there. Drag to move the map.', 4);
 }
-function dropInto(room) { setMap(false); goTo(room); say(room.name, 1.6); }
+function dropInto(room) { sfx('map', false); lastStep.set(1e9, 0, 0); setMap(false); goTo(room); say(room.name, 1.6); }
 
 /* ---------- ray picking ---------- */
 const ray = new THREE.Raycaster(); ray.camera = camera;
@@ -424,16 +449,16 @@ const STAIRS = { 'Stair landing': [1], 'Front hall': [0, 2], 'Vestibule': [2], '
 const CAMQ = new THREE.Quaternion();
 function frame() {
   timer.update(); const dt = Math.min(Math.max(timer.getDelta(), 0), .05);
-  for (const o of doors) { const t = o.open ? 1 : 0; if (o.t !== t) { o.t = Math.abs(t - o.t) < .01 ? t : o.t + Math.sign(t - o.t) * Math.min(Math.abs(t - o.t), dt * 2.2); o.node.rotation.y = o.t * o.swing; if (o.t === 0) o.d.solid.off = false; } }
+  for (const o of doors) { const t = o.open ? 1 : 0; if (o.t !== t) { o.t = Math.abs(t - o.t) < .01 ? t : o.t + Math.sign(t - o.t) * Math.min(Math.abs(t - o.t), dt * 2.2); o.node.rotation.y = o.t * o.swing; if (o.t === 0) { o.d.solid.off = false; sfx('doorShut', spotOf(o)); } } }
   for (const o of drawers) { const t = o.open ? 1 : 0; if (o.t !== t) { const was = o.t; o.t += Math.sign(t - o.t) * Math.min(Math.abs(t - o.t), dt * 2.6); const m = (o.t - was) * o.s.d * .75; o.node.position.x += o.s.dir[0] * m; o.node.position.z += o.s.dir[1] * m; } }
   for (const o of items) if (o.falling) {
     const p = o.node.position; o.vy -= 9.8 * dt; const nx = p.x + o.vel.x * dt, nz = p.z + o.vel.z * dt;
     if (segBlocked(p, V().set(nx, p.y, nz))) o.vel.set(0, 0, 0); else { p.x = nx; p.z = nz; }
     const s = support(p.x, p.z, p.y); if (s < -90) { restore(o); continue; }
-    p.y += o.vy * dt; if (p.y <= s) { p.y = s; if (o.vy < -1.6) { o.vy *= -.22; o.vel.multiplyScalar(.4); } else o.falling = false; }
+    p.y += o.vy * dt; if (p.y <= s) { if (o.vy < -.5) sfx('land', spotOf(o), Math.max(...o.p.size), -o.vy, PAPER.test(o.p.name) && 'paper'); p.y = s; if (o.vy < -1.6) { o.vy *= -.22; o.vel.multiplyScalar(.4); } else o.falling = false; }
   }
   if (inVR()) vrStep(dt); else flatStep(dt);
-  clues(dt);
+  clues(dt); soundStep();
   if (sayT > 0 && (sayT -= dt) <= 0) { $('say').hidden = true; toast.visible = false; }
   if (mode === 'walk') { const r = roomAt(pos.x, pos.z, pos.y), n = r ? r.name : ''; if (n && n !== roomName) { roomName = n; if (real) scene.environment = real.envs[ROOMS.indexOf(r)]; $('where').textContent = n; const s = document.createElement('span'); s.textContent = LEVEL_NAMES[levelOf(pos.y)]; $('where').append(s); if (n === 'Storage cellar') say('JonBenét was found in this room. There is nothing to search for here.', 5); }
     const l = levelOf(pos.y); const also = STAIRS[roomName] || []; floors.forEach((f, i) => { f.visible = i === l || also.includes(i);
@@ -483,9 +508,9 @@ async function upgrade() {
   } catch (e) { failed = true; console.error(e); bar.disabled = false; bar.textContent = 'Start the simple version'; $('how').textContent = 'The detailed house didn’t load, so this is the plain model. Reload to try again.'; }
 }
 /* ---------- start ---------- */
-function begin() { mode = 'walk'; $('start').hidden = true; $('ui').hidden = false; $('stick').hidden = !touch; $('dot').hidden = touch; light(); say(touch ? 'Left thumb walks. Drag to look. Tap doors to open them, tap objects to pick them up.' : 'WASD to walk, drag to look. Click doors to open them, click objects to pick them up.', 5); }
+function begin() { mode = 'walk'; startSound(); $('start').hidden = true; $('ui').hidden = false; $('stick').hidden = !touch; $('dot').hidden = touch; light(); say(touch ? 'Left thumb walks. Drag to look. Tap doors to open them, tap objects to pick them up.' : 'WASD to walk, drag to look. Click doors to open them, click objects to pick them up.', 5); }
 $('flat').onclick = begin;
-$('how').textContent = touch ? 'Left thumb walks, right thumb looks. Tap doors, drawers and objects.' : 'WASD walks, drag looks. Click doors and drawers to open them, click objects to pick them up. M map, F flashlight, N notebook.';
+$('how').textContent = touch ? 'Left thumb walks, right thumb looks. Tap doors, drawers and objects. Has sound; change it in Options.' : 'WASD walks, drag looks. Click doors and drawers to open them, click objects to pick them up. M map, F flashlight, N notebook. Has sound and quiet, tense music; change it in Options.';
 const quest = /OculusBrowser|Quest/i.test(navigator.userAgent);
 const noVR = () => { if (quest) $('how').textContent = 'This page can’t open VR from here. Open the hosted copy of this app directly in the headset’s browser.'; };
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(async ok => { if (!ok) return noVR(); await ready; $('vr').hidden = false; if (quest) $('how').textContent = 'Left stick walks. Right stick turns; push it forward to teleport. Grip grabs, trigger uses. A light, B map, X notebook, Y options.'; }).catch(noVR); else noVR();
@@ -498,4 +523,4 @@ $('vr').onclick = async () => {
 };
 applyOpt(); showMapFloor(1); mapFloor = 1; const ready = upgrade();
 renderer.setAnimationLoop(frame);
-Object.assign(window, { renderer, scene, __t: { ready, get real() { return real; }, pos, items, doors, drawers, walk, ground, goTo, ROOMS, setMap, dropInto, evItems, found, opt, applyOpt, setTorch, solids, boxes, push, get mode() { return mode; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, hands, world, camera } });
+Object.assign(window, { renderer, scene, __t: { ready, get real() { return real; }, pos, items, doors, drawers, walk, ground, goTo, ROOMS, setMap, dropInto, evItems, found, opt, applyOpt, setTorch, solids, boxes, push, get mode() { return mode; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, set pitch(v) { pitch = v; }, hands, world, camera, get snd() { return snd; }, get actx() { return actx; } } });
