@@ -1,6 +1,6 @@
 // Basement props: ordinary household things only. Storage cellar gets nothing here.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join, mx, mz, LEVEL } from './house.js';
+import { box, cyl, ball, paint, join, mx, mz, LEVEL } from './house.js?v=5';
 
 const item = (id, name, x, y, h, size, build, info, rotY = 0) => ({ id: 'base-' + id, name, level: 0, x, y, h, rotY, size, build, info });
 // cylinder lying along x or z
@@ -108,11 +108,11 @@ export function dress(add) {
   // ceiling pipes: copper pair, a drain line and a branch to the boiler, with straps
   R(.028, 12.8, 555, 2.38, 478, 0x9a6a45);
   R(.022, 12.8, 555, 2.38, 482.5, 0xa9764f);
-  R(.055, 7.4, 504, 2.33, 493, 0x55585a);
-  R(.028, 3.2, 686, 2.38, 515, 0x9a6a45, 'z');
+  R(.055, 9.03, 528.5, 2.33, 493, 0x55585a);
+  R(.028, 4.93, 686, 2.38, 534, 0x9a6a45, 'z');
   R(.028, 2.4, 500, 2.38, 451, 0x8d9092, 'z');
   for (let x = 425; x <= 685; x += 37) B(.03, .09, .18, x, 2.455, 480.2, 0x3a3d3d);
-  for (const x of [440, 490, 540]) B(.035, .14, .15, x, 2.43, 493, 0x3a3d3d);
+  for (const x of [440, 490, 540, 590]) B(.035, .14, .15, x, 2.43, 493, 0x3a3d3d);
 
   // laundry lines with pegs and two small cloths
   for (const z of [445, 462]) {
@@ -126,7 +126,7 @@ export function dress(add) {
   const z = 488.9, f = 490;
   B(1.3, .8, .025, 470, 1.45, z, 0xa58a5e);
   B(1.34, .03, .035, 470, 1.865, z, 0x6b5a3c); B(1.34, .03, .035, 470, 1.035, z, 0x6b5a3c);
-  for (const [x, wood] of [[450, true], [457, false]]) {
+  for (const [x, wood] of [[458, true], [462, false]]) {
     B(.03, .3, .025, x, 1.53, f, wood ? 0x8a6242 : 0x3a3d3d);
     B(wood ? .13 : .12, wood ? .045 : .08, .045, x, 1.7, f, wood ? 0x44484a : 0xb99a5b);
   }
@@ -137,7 +137,7 @@ export function dress(add) {
   });
   B(.5, .05, .025, 476, 1.2, f, 0xd9a830); B(.04, .025, .006, 476, 1.2, 490.4, 0x9ac27a);
   B(.03, .14, .02, 482, 1.68, f, 0x8a6242); B(.06, .04, .022, 482, 1.595, f, 0xaab0b2); B(.055, .06, .018, 482, 1.55, f, 0x4a3a2a);
-  for (const x of [450, 457, 465, 469, 473, 482]) B(.012, .012, .03, x, 1.76, f, 0x3a3d3d);
+  for (const x of [458, 462, 465, 469, 473, 482]) B(.012, .012, .03, x, 1.76, f, 0x3a3d3d);
 
   // clutter on top of the shelving (clear of the grabbable items)
   const boxAt = (x, zz, top, w, h, d, col, ry = 0) => {
@@ -145,8 +145,6 @@ export function dress(add) {
     B(w * .18, .004, d + .004, x, top + h + .002, zz, 0x8a6f42, ry);
   };
   boxAt(436, 512, 1.8, .34, .24, .34, 0xb99a5b);
-  boxAt(500, 562, 1.8, .34, .22, .4, 0xa88a50);
-  boxAt(500, 573, 1.8, .3, .18, .24, 0xb99a5b, .1);
   add(0, cyl(.07, .07, .16, mx(436), Y + 1.88, mz(504.5), 0x8a8478, 10));
   boxAt(448, 422, 1.9, .42, .26, .34, 0xb99a5b);
   boxAt(470, 422, 1.9, .14, .2, .3, 0xa88a50);

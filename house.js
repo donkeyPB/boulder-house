@@ -58,7 +58,7 @@ export const ROOMS = [
 
 // Arrival points that differ from the room centre (kept clear of furniture)
 const SPOTS = {
-  'Stair landing': [630, 462], 'Boiler room': [655, 520], 'Train room': [526, 570], 'Hobby room': [470, 540], 'Laundry': [530, 474],
+  'Basement bath': [686, 449], 'Stair landing': [630, 462], 'Boiler room': [655, 520], 'Train room': [526, 570], 'Hobby room': [470, 540], 'Laundry': [530, 474],
   'Front hall': [635, 460], 'Living room': [632, 512], 'Dining room': [482, 612], 'Breakfast room': [440, 512], 'Kitchen': [428, 462], 'Butler’s pantry': [470, 398],
   'Spiral stair hall': [373, 392], 'West hall': [382, 455], 'Study': [330, 488], 'Garage': [322, 385], 'Upstairs hall': [600, 492], 'East bedroom': [660, 495],
   'South bedroom': [580, 525], 'Playroom': [470, 500], 'West passage': [378, 440], 'Laundry landing': [325, 382], 'Child’s bedroom': [320, 415], 'Northwest bedroom': [250, 380],
@@ -122,6 +122,7 @@ export const RAMPS = [
 export const solids = []; // {x1,z1,x2,z2,y0,y1,door?}
 export const boxes = [];  // furniture {x0,z0,x1,z1,y0,y1}
 const rail = (x1, y1, x2, y2, y0, h) => solids.push({ x1: mx(x1), z1: mz(y1), x2: mx(x2), z2: mz(y2), y0, y1: h });
+rail(237, 509, 247, 509, 6, 8.5); // closes the west bath corner
 rail(575, 437, 646, 437, -2.75, 4.2);
 rail(572, 462, 610, 462, 3, 7.1);
 rail(546, 462, 572, 462, 5.2, 7.1);
@@ -397,12 +398,12 @@ function furnish(parts) {
   { const X = mx(690), Z = mz(560); add(cyl(.3, .3, 1.6, X, LEVEL[0] + .8, Z, 0xd9d8d0, 16), cyl(.05, .05, .9, X, LEVEL[0] + 2.05, Z, 0x8d8d88)); hit(690, 560, .6, .6, 1.6); B(688, 520, .9, 1, 1.5, 0x5d7079); B(688, 520, .3, .3, 1, 0x9da3a3, 1.5, false); }
   toilet(694, 425); basin(684, 456, .4, .35);
   shelf(634, 630, .4, 1.6, 1.6, 0x6b5f4d); B(690, 650, .6, .5, .5, 0xa88a50);
-  B(585, 470, .9, .45, .9, 0xe9e4d6);
+  B(585, 480, .9, .45, .9, 0xe9e4d6);
   /* second floor */
   l = 2;
   bed(676, 465, 1.05, 2, 0x58748c); bed(676, 555, 1.05, 2, 0x58748c); dresser(652, 430, 1.1, 1, 0x9a7a52); lamp(652, 430, .85);
   bed(605, 560, 1.4, 2, 0xc58f7a); dresser(545, 583, 1.2, 0, 0x7a5236); B(530, 530, .4, .5, .6, 0x7a5236);
-  tub(508, 440, .75, 1.6); toilet(540, 425); basin(536, 468, .7, .35);
+  tub(508, 436, .75, 1.45); toilet(540, 425); basin(536, 468, .7, .35);
   sofa(455, 578, 1.9, 0, 0x7a8f78); table(490, 540, .8, .8, .45, 0x9a7a52); shelf(434, 422, 1, .35, 1, 0xe9e4d6); B(505, 580, .8, .5, 1.1, 0x4d3a2c);
   B(290, 310, 1.2, .6, .95, 0xf0f1ee); shelf(290, 391, .9, .3, .9, 0xe9e4d6);
   bed(334, 440, 1.05, 2, 0xd9b9ae); bed(334, 485, 1.05, 2, 0xd9b9ae); B(285, 440, .45, .9, .8, 0xe9e4d6);
@@ -412,7 +413,7 @@ function furnish(parts) {
   l = 3;
   bed(645, 510, 1.8, 2, 0xb7a07f); B(658, 482, .45, .45, .55, 0x7a5236); B(658, 538, .45, .45, .55, 0x7a5236); lamp(658, 482, .55); lamp(658, 538, .55);
   dresser(520, 580, 1.6, 0, 0x7a5236); sofa(450, 560, 1.6, 0, 0xa88f8a); chair(470, 460, 0, 0xa88f8a); rug(520, 520, 3, 2, 0x7a4a42, 0xc7b48a);
-  shelf(238, 377, 2.4, .5, 2, 0xe9e4d6, false); B(310, 420, .5, 1.6, 2, 0xe9e4d6); tub(196, 445, .8, 1.7); basin(236, 440, .5, 1); toilet(200, 480);
-  tub(384, 395, .8, 1.6); toilet(338, 385); basin(336, 420, .5, .5);
+  shelf(238, 377, 2.4, .5, 2, 0xe9e4d6, false); B(317.4, 420, .5, 1.6, 2, 0xe9e4d6); tub(196, 470, .8, 1.7); basin(236, 440, .5, 1); toilet(200, 424);
+  tub(384, 395, .8, 1.6); toilet(338, 380); basin(336, 420, .5, .5);
   table(300, 540, 1.1, .5, .75, 0x7a5236); chair(300, 524, 1);
 }

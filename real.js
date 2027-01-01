@@ -7,15 +7,17 @@ const GAIN = { plaster: 1 / .6, wood: 1 / .6, carpet: 1 / .6, fabric: 1 / .6, le
 const ROUGH = { paint: .6, gloss: .34, metal: .28, porcelain: .1, black: .5, card: .85, needle: .7, mirror: .06 };
 
 export async function loadReal(renderer, progress) {
-  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json')).json(), RANGE = info.range;
+  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json?v=5')).json(), RANGE = info.range;
   const uLevel = { value: 1 }, uOcc = { value: 1 }, disposables = [];
-  const files = ['f0.glb', 'f1.glb', 'f2.glb', 'f3.glb', 'items.glb'], names = Object.entries(info.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean));
+  const files = ['f0', 'f1', 'f2', 'f3', 'items'], names = Object.entries(info.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean));
   const total = files.length * 4 + names.length + 5; let done = 0; const tick = k => { done += k; progress?.(done / total); };
   const retry = async f => { for (let k = 0; ; k++) try { return await f(k); } catch (e) { if (k > 1) throw e; await new Promise(r => setTimeout(r, 600)); } };
-  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url; })); tick(1); };
+  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url + '?v=5'; })); tick(1); };
+  // the models travel as text modules, because some hosts won't serve .glb files to every visitor
+  const model = n => retry(async () => { const b = await Promise.all((n === 'f1' ? ['f1-a.bin', 'f1-b.bin'] : [n + '.glb']).map(f => fetch(base + f + '?v=5').then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); }))); return loader.parseAsync(await new Blob(b).arrayBuffer(), base); });
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [glbs] = await Promise.all([
-    Promise.all(files.map(f => retry(() => f === 'f1.glb' ? Promise.all(['f1-a.bin', 'f1-b.bin'].map(n => fetch(base + n).then(r => { if (!r.ok) throw Error(n); return r.arrayBuffer(); }))).then(async b => loader.parseAsync(await new Blob(b).arrayBuffer(), base)) : loader.loadAsync(base + f)).then(g => (tick(4), g)))),
+    Promise.all(files.map(f => model(f).then(g => (tick(4), g)))),
     ...names.map(n => img(n, base + '' + n + '.webp')), ...[0, 1, 2, 3].map(l => img('light' + l, base + `light${l}.webp`)), img('rooms', base + 'rooms.webp')]);
 
   /* textures: full size for realistic, shrunk for PS3 */
@@ -33,13 +35,24 @@ export async function loadReal(renderer, progress) {
   }
   pm.dispose(); tick(1);
 
+  /* reflections are bent to the walls of the room you're in, so a lamp's reflection sits under the lamp */
+  const box = { uMin: { value: new THREE.Vector3() }, uMax: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() } };
+  const boxed = s => { Object.assign(s.uniforms, box); s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', 'uniform vec3 uMin, uMax, uEye;\n' + THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
+      vec3 wp = cameraPosition - transformDirectionByInverseViewMatrix( normalize( vViewPosition ), viewMatrix ) * length( vViewPosition );
+      if ( all( greaterThan( wp, uMin - .12 ) ) && all( lessThan( wp, uMax + .12 ) ) ) { vec3 q = clamp( wp, uMin + .02, uMax - .02 ), t = max( ( uMax - q ) / reflectVec, ( uMin - q ) / reflectVec ); reflectVec = normalize( q + reflectVec * min( min( t.x, t.y ), t.z ) - uEye ); }`)); };
+  /* lamps glint on floors, counters and polished wood: the four that matter most from where you stand */
+  const uLamp = { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLampI = { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, SHINY = ['oak', 'check', 'tile', 'wood', 'gloss', 'leather'];
   const mats = {}; let vr = false;
   function material(name, kind, level, ps3) {
-    const flat = vr && !['metal', 'mirror', 'gloss', 'porcelain', 'oak', 'check', 'tile'].includes(name); // rough surfaces skip the reflection lookup in VR
+    const flat = vr && ['plaster', 'paper', 'carpet', 'fabric', 'concrete', 'brick', 'paint', 'card', 'rug', 'needle'].includes(name); // rough surfaces skip the reflection lookup in VR
     const key = [name, kind, kind === 'L' ? level : '', ps3, flat].join('|'); if (mats[key]) return mats[key];
     const v = info.mats[name] || {};
-    if (name === 'glow' || name === 'outside') {
-      const m = new THREE.MeshBasicMaterial({ vertexColors: name === 'glow', map: name === 'outside' ? tex('outside_d', ps3, true) : null }); m.side = THREE.DoubleSide; m.userData.boost = name === 'glow' ? 4 : 2.1; m.color.setScalar(m.userData.boost); return mats[key] = m;
+    if (name === 'outside') { // dark window glass: a faint snowy night behind it, the lit room reflected in front
+      const m = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: .16, roughness: .05, emissive: 0xffffff, emissiveMap: tex('outside_d', ps3, true), emissiveIntensity: .5, side: THREE.DoubleSide });
+      m.onBeforeCompile = s => { boxed(s); }; m.customProgramCacheKey = () => 'pane'; return mats[key] = m;
+    }
+    if (name === 'glow') {
+      const m = new THREE.MeshBasicMaterial({ vertexColors: name === 'glow', map: name === 'outside' ? tex('outside_d', ps3, true) : null }); m.side = THREE.DoubleSide; m.userData.boost = 3.4; m.color.setScalar(m.userData.boost); return mats[key] = m;
     }
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: v.n ? 1 : ROUGH[name] ?? .7, metalness: name === 'metal' || name === 'mirror' ? 1 : v.metal || 0 });
     m.color.setScalar(GAIN[name] || 1);
@@ -49,38 +62,46 @@ export async function loadReal(renderer, progress) {
     if (['fabric', 'black', 'porcelain'].includes(name)) m.side = THREE.DoubleSide;
     if (kind === 'L') { m.lightMap = tex('light' + level, ps3, true, true); m.lightMapIntensity = RANGE * Math.PI; }
     m.onBeforeCompile = s => {
-      s.uniforms.uLevel = uLevel; s.uniforms.uOcc = uOcc;
+      s.uniforms.uLevel = uLevel; s.uniforms.uOcc = uOcc; if (!flat) boxed(s); const shiny = !ps3 && SHINY.includes(name); if (shiny) { s.uniforms.uLamp = uLamp; s.uniforms.uLampI = uLampI; }
       if (kind === 'V') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _light; varying vec3 vBaked;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvBaked = _light.rgb * _light.rgb * ${(RANGE * Math.PI).toFixed(4)};`);
       let f = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uLevel, uOcc;${kind === 'V' ? ' varying vec3 vBaked;' : ''}`);
       if (v.n) f = f.replace('#include <roughnessmap_fragment>', `vec4 packed = texture2D( roughnessMap, vRoughnessMapUv ); float roughnessFactor = roughness * packed.b${ps3 ? ' * .62' : ''};`)
         .replace('#include <normal_fragment_maps>', 'vec3 mapN; mapN.xy = packed.xy * 2.0 - 1.0; mapN.z = sqrt( max( .05, 1.0 - dot( mapN.xy, mapN.xy ) ) ); mapN.xy *= normalScale; normal = normalize( tbn * mapN );');
       if (kind !== 'I') f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         irradiance = ${kind === 'V' ? 'vBaked' : 'lightMapIrradiance'} * uLevel; // baked light replaces the room average
-        radiance *= clamp( dot( irradiance, vec3( .3, .6, .1 ) ) * uOcc, ${name === 'metal' || name === 'mirror' ? '.5' : '.04'}, 1.15 );${flat ? ' radiance = irradiance * RECIPROCAL_PI;' : ''}`);
+        radiance *= clamp( dot( irradiance, vec3( .3, .6, .1 ) ) * uOcc, ${name === 'metal' || name === 'mirror' ? '.5' : ['oak', 'check', 'tile'].includes(name) ? '.3' : '.06'}, 1.2 );${flat ? ' radiance = irradiance * RECIPROCAL_PI;' : ''}`);
       f = f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,'));
+      if (shiny) f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        { float shade = clamp( dot( irradiance, vec3( .3, .6, .1 ) ) * uOcc * 1.6, 0., 1. ); vec3 sp = vec3( 0. ), vd = normalize( vViewPosition );
+          for ( int i = 0; i < 4; i ++ ) { vec3 L = ( viewMatrix * vec4( uLamp[ i ], 1. ) ).xyz + vViewPosition; float d = length( L ); L /= d; vec3 H = normalize( L + vd ); float nl = max( dot( normal, L ), 0. ), nh = max( dot( normal, H ), 0. ), lh = max( dot( L, H ), .1 );
+            float a = min( 1., roughnessFactor * roughnessFactor + .05 / d ), q = nh * nh * ( a * a - 1. ) + 1.; sp += uLampI[ i ] * ( nl / max( d * d, 1.2 ) * a * a / ( 3.1416 * q * q ) * ( .04 + .96 * pow( 1. - lh, 5. ) ) / ( 4. * lh * lh * ( roughnessFactor + .5 ) ) ); }
+          reflectedLight.directSpecular += sp * shade * uLevel * ${['oak', 'check', 'tile'].includes(name) ? '1.9' : '.35'}; }`).replace('uniform float uLevel, uOcc;', 'uniform float uLevel, uOcc; uniform vec3 uLamp[ 4 ], uLampI[ 4 ];');
       if (ps3) f = f.replace('#include <opaque_fragment>', `outgoingLight = max( outgoingLight, 0.0 );
         #include <opaque_fragment>
         { vec3 c = gl_FragColor.rgb; float y = dot( c, vec3( .3, .59, .11 ) ); c = mix( vec3( y ), c, .72 ) * vec3( 1.10, 1.02, .84 ); c = pow( c * 1.25, vec3( 1.18 ) ); gl_FragColor.rgb = c; }`);
       else f = f.replace('#include <opaque_fragment>', `outgoingLight = max( outgoingLight, 0.0 );
         #include <opaque_fragment>
-        { vec3 c = gl_FragColor.rgb; c = mix( vec3( dot( c, vec3( .3, .59, .11 ) ) ), c, 1.1 ); gl_FragColor.rgb = .18 * pow( max( c, 0.0 ) / .18, vec3( 1.11 ) ) * vec3( 1.03, 1.0, .95 ); }`);
+        { vec3 c = gl_FragColor.rgb; c = mix( vec3( dot( c, vec3( .3, .59, .11 ) ) ), c, 1.1 ); gl_FragColor.rgb = .18 * pow( max( c, 0.0 ) / .18, vec3( 1.17 ) ) * vec3( 1.02, 1.0, .965 ); }`);
       s.fragmentShader = f;
     };
-    const program = [kind, !!v.n, name === 'metal' || name === 'mirror', ps3, flat].join('|'); m.customProgramCacheKey = () => program; return mats[key] = m;
+    const program = [kind, SHINY.includes(name), ['oak', 'check', 'tile'].includes(name), !!v.n, name === 'metal' || name === 'mirror', ps3, flat].join('|'); m.customProgramCacheKey = () => program; return mats[key] = m;
   }
 
   /* sort the loaded geometry into floors and movable objects */
   const meshes = [], floors = [0, 1, 2, 3].map(() => new THREE.Group()), items = new Map();
-  const take = (o, kind, level) => { const n = o.material.name; o.userData.r = [n, kind, level]; o.geometry.computeBoundingSphere(); o.matrixAutoUpdate = kind === 'I'; meshes.push(o); return o; };
-  for (let l = 0; l < 4; l++) for (const n of [...glbs[l].scene.children]) { const kind = n.name.includes('L' + l) ? 'L' : 'V'; n.updateMatrixWorld(true); n.traverse(o => { if (o.isMesh) { take(o, kind, l); const b = new THREE.Box3().setFromObject(o); o.userData.cx = (b.min.x + b.max.x) / 2; o.userData.hx = (b.max.x - b.min.x) / 2; o.userData.cz = (b.min.z + b.max.z) / 2; o.userData.hz = (b.max.z - b.min.z) / 2; } }); floors[l].add(n); }
+  const take = (o, kind, level) => { const n = o.material.name; o.userData.r = [n, kind, level]; if (kind !== 'I') { let p = o; while (p && !/_r(x|\d+)$/.test(p.name.replace(/_\d+$/, '').match(/_r(x|\d+)/)?.[0] || '')) p = p.parent; const q = p?.name.match(/_r(x|\d+)/); o.userData.room = q && q[1] !== 'x' ? +q[1] : -1; } o.geometry.computeBoundingSphere(); o.matrixAutoUpdate = kind === 'I'; meshes.push(o); return o; };
+  for (let l = 0; l < 4; l++) for (const n of [...glbs[l].scene.children]) { const kind = n.name.startsWith('L') ? 'L' : 'V'; n.updateMatrixWorld(true); n.traverse(o => { if (o.isMesh) { take(o, kind, l); const b = new THREE.Box3().setFromObject(o); o.userData.cx = (b.min.x + b.max.x) / 2; o.userData.hx = (b.max.x - b.min.x) / 2; o.userData.cz = (b.min.z + b.max.z) / 2; o.userData.hz = (b.max.z - b.min.z) / 2; } }); floors[l].add(n); }
   for (const n of [...glbs[4].scene.children]) { const id = n.name; n.traverse(o => o.isMesh && take(o, 'I', 0)); items.set(id, n); }
+  const parts = floors.map(f => { const a = []; f.traverse(o => o.isMesh && a.push(o)); return a; });
   let look = 'real';
   const api = {
-    floors, items, envs, uLevel, range: RANGE,
+    parts,
+    floors, items, envs, uLevel, range: info.envRange || RANGE,
     dress(root) { root.traverse(o => { if (o.isMesh && o.userData.r) { if (!meshes.includes(o)) meshes.push(o); o.material = material(...o.userData.r, look === 'ps3'); } }); },
     setLook(v) { look = v; for (const o of meshes) o.material = material(...o.userData.r, v === 'ps3'); },
     setVR(v) { vr = v; for (const o of meshes) o.material = material(...o.userData.r, look === 'ps3'); },
     setLevel(v) { uLevel.value = v; for (const k in mats) if (mats[k].userData.boost) mats[k].color.setScalar(mats[k].userData.boost * (.03 + .97 * v)); },
+    uLamp, uLampI, pvs: info.pvs, cells: info.cells, lamps: info.lamps, setRoom(i, y, h) { const b = info.boxes[i]; if (!b) return; box.uMin.value.set(b[0], y, b[1]); box.uMax.value.set(b[2], y + h, b[3]); box.uEye.value.set(b[4], y + 1.45, b[5]); },
     clone(id) { const s = items.get(id); if (!s) return null; const c = s.clone(true); c.position.copy(s.position); return c; },
     mat: (n, k) => { const o = { r: [n, k, 0] }; return o; }
   };

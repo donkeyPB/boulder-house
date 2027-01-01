@@ -1,6 +1,6 @@
 // Main floor: ordinary grabbable items and fixed set dressing. Nothing here is part of the case.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join, mx, mz } from './house.js';
+import { box, cyl, ball, paint, join, mx, mz } from './house.js?v=5';
 
 const torus = (r, t, x, y, z, col, seg = 16, arc = Math.PI * 2) => paint(new THREE.TorusGeometry(r, t, 6, seg, arc).translate(x, y, z), col);
 const disc = (r, x, y, z, col, n = 12) => paint(new THREE.CircleGeometry(r, n).translate(x, y, z), col);
@@ -57,7 +57,7 @@ export const items = [
   item('magazine', 'Magazine', 613, 535, .42, [.21, .013, .28], magazine, 'An issue of an invented title with a geometric cover.', .25),
   item('book-1', 'Book', 627, 532, .42, [.15, .04, .21], book(.15, .04, .21, 0x7b3b32), 'A hardback with a plain red cover.', -.3),
   item('book-2', 'Book', 645, 617, .5, [.14, .035, .2], book(.14, .035, .2, 0x3f5d55), 'A green book in the sunroom.', .7),
-  item('books', 'Stack of books', 687, 487, 1.0, [.24, .095, .17], books, 'Three books stacked on the piano.', Math.PI / 2),
+  item('books', 'Stack of books', 688, 497, 1.0, [.24, .095, .17], books, 'Three books stacked on the piano.', Math.PI / 2),
   item('book-3', 'Book', 294, 520, .75, [.16, .045, .22], book(.16, .045, .22, 0x4a5673), 'A blue book on the study desk.', .15),
   item('handset', 'Telephone handset', 538, 562, .9, [.06, .045, .25], handset, 'A cordless telephone handset.', .3),
   item('ornament-1', 'Ornament', 628, 541, .42, [.09, .115, .09], ornament(0xb8352f), 'A red tree ornament waiting to be hung.'),
