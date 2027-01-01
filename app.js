@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { makeSound } from './sound.js?v=7';
+import { makeSound } from './sound.js?v=8';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildHouse, join, box, paint, mx, mz, LEVEL, LEVEL_NAMES, ROOMS, WALL_H, solids, boxes, drawersSpec, ground, surfaces, roomAt, levelOf } from './house.js?v=7';
-import { makeLooks } from './looks.js?v=7';
-import { loadReal } from './real.js?v=7';
-import { evidence, notebookPages } from './evidence.js?v=7';
-import { makeInteract } from './interact.js?v=7';
-import * as pBase from './props-basement.js?v=7';
-import * as pMain from './props-main.js?v=7';
-import * as pUp from './props-upstairs.js?v=7';
+import { buildHouse, join, box, paint, mx, mz, LEVEL, LEVEL_NAMES, ROOMS, WALL_H, solids, boxes, drawersSpec, ground, surfaces, roomAt, levelOf } from './house.js?v=8';
+import { makeLooks } from './looks.js?v=8';
+import { loadReal } from './real.js?v=8';
+import { evidence, notebookPages } from './evidence.js?v=8';
+import { makeInteract } from './interact.js?v=8';
+import * as pBase from './props-basement.js?v=8';
+import * as pMain from './props-main.js?v=8';
+import * as pUp from './props-upstairs.js?v=8';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bhd-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bhd-' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
@@ -102,7 +102,9 @@ function decal(kind) { // prints and cracks, drawn once on a small canvas
     g.fillStyle = g.strokeStyle = '#1d1e16'; g.save(); g.beginPath(); g.moveTo(66, 40); g.bezierCurveTo(20, 130, 40, 220, 62, 290); g.bezierCurveTo(50, 380, 60, 470, 128, 486); g.bezierCurveTo(196, 470, 204, 380, 190, 290); g.bezierCurveTo(222, 190, 210, 80, 170, 34); g.closePath(); g.clip(); for (let y = 20; y < 500; y += 30) { if (y > 255 && y < 345) continue; for (let x = 20; x < 240; x += 38) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 26, y + 9); g.lineTo(x + 26, y + 20); g.lineTo(x, y + 11); g.fill(); } } g.font = '800 44px Archivo, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('HI-TEC', 127, 316); g.restore(); rough(240, .6); g.clearRect(0, 0, 256, 96); g.globalCompositeOperation = 'destination-out'; const f = g.createLinearGradient(0, 90, 0, 190); f.addColorStop(0, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(0, 0, 256, 190); place = q => { q.rotation.x = -Math.PI / 2; q.position.y = .006; }; }
   else if (kind === 'palm') { c.width = c.height = 256; w = .15; h = .17; o = .62; g.strokeStyle = g.fillStyle = '#2b2620'; const blob = (x, y, rx, ry, a) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.clip(); g.lineWidth = 2.1; for (let k = -ry * 2; k < ry * 2; k += 5.2) { g.beginPath(); g.ellipse(0, k + 26, rx * 1.3, 26, 0, Math.PI, 0); g.stroke(); } g.restore(); };
     blob(128, 172, 62, 56, 0); blob(70, 74, 13, 36, -.22); blob(106, 52, 13, 42, -.06); blob(144, 54, 13, 41, .07); blob(180, 78, 12, 33, .24); blob(46, 146, 14, 34, -.95); rough(260, .7); place = q => { q.position.z = .004; }; }
-  else { c.width = c.height = 256; w = .31; h = .22; o = .85; g.strokeStyle = '#e9f0f2'; g.lineWidth = 1.5; g.fillStyle = 'rgba(4,7,8,.9)'; g.beginPath(); const R = [34, 20, 38, 24, 44, 26, 36, 18, 40]; R.forEach((r, i) => { const a = i / R.length * 6.283; g[i ? 'lineTo' : 'moveTo'](128 + Math.cos(a) * r, 128 + Math.sin(a) * r); }); g.closePath(); g.fill(); g.stroke(); for (let i = 0; i < 13; i++) { let a = i * .483 + .1, x = 128 + Math.cos(a) * 30, y = 128 + Math.sin(a) * 30; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { a += (Math.random() - .5) * .3; x += Math.cos(a) * 24; y += Math.sin(a) * 24; g.lineTo(x, y); } g.stroke(); } place = q => { q.rotation.y = Math.PI / 2; q.position.set(-.1, .548, .385); }; }
+  else if (kind === 'scuff') { c.width = 128; c.height = 256; w = .2; h = .42; o = .55; g.lineCap = 'round'; for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(40,36,30,${.12 + Math.random() * .4})`; g.lineWidth = 1 + Math.random() * 7; const x = 40 + Math.random() * 40, y = 20 + Math.random() * 120; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 8 - Math.random() * 16, y + 40, x + 10 - Math.random() * 26, y + 50 + Math.random() * 60); g.stroke(); } rough(200, .6); place = q => { q.rotation.y = Math.PI / 2; q.position.set(.006, .25, 0); }; }
+  else if (kind === 'pry') { c.width = c.height = 128; w = .05; h = .09; o = .95; g.fillStyle = '#3a2416'; g.beginPath(); g.moveTo(50, 18); g.lineTo(78, 26); g.lineTo(84, 74); g.lineTo(66, 108); g.lineTo(44, 80); g.closePath(); g.fill(); g.fillStyle = '#c9a77c'; g.beginPath(); g.moveTo(56, 30); g.lineTo(70, 34); g.lineTo(72, 70); g.lineTo(60, 86); g.closePath(); g.fill(); rough(20, .5); place = q => { q.rotation.y = Math.PI; q.position.set(0, .06, -.02); }; }
+  else { c.width = c.height = 256; w = .25; h = .29; o = .85; g.strokeStyle = '#e9f0f2'; g.lineWidth = 1.5; g.fillStyle = 'rgba(4,7,8,.9)'; g.beginPath(); const R = [34, 20, 38, 24, 44, 26, 36, 18, 40]; R.forEach((r, i) => { const a = i / R.length * 6.283; g[i ? 'lineTo' : 'moveTo'](128 + Math.cos(a) * r, 128 + Math.sin(a) * r); }); g.closePath(); g.fill(); g.stroke(); for (let i = 0; i < 13; i++) { let a = i * .483 + .1, x = 128 + Math.cos(a) * 30, y = 128 + Math.sin(a) * 30; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { a += (Math.random() - .5) * .3; x += Math.cos(a) * 24; y += Math.sin(a) * 24; g.lineTo(x, y); } g.stroke(); } place = q => { q.rotation.y = Math.PI / 2; q.position.set(-.1, .565, .14); }; }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.renderOrder = 1; place(m); m.userData.decal = o; decals.push(m); return m;
 }
 const decals = [];
@@ -179,7 +181,7 @@ for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (actx &
 function floorKind() { // what's underfoot
   const l = levelOf(pos.y), off = Math.min(...LEVEL.map(y => Math.abs(y - pos.y))), n = roomName;
   if (off > .06) return /Spiral|Laundry landing/.test(n) ? 'metal' : 'wood';
-  if (/bath|Powder|Kitchen|Breakfast|Laundry$/.test(n)) return 'tile'; if (l === 0) return n === 'Train room' ? 'carpet' : 'concrete'; if (n === 'Garage') return 'concrete'; return l >= 2 ? 'carpet' : 'wood';
+  if (/bath|Powder|Kitchen|Laundry$/.test(n)) return 'tile'; if (l === 0) return n === 'Train room' ? 'carpet' : 'concrete'; if (n === 'Garage') return 'concrete'; return l >= 2 ? 'carpet' : 'wood';
 }
 const lastStep = new THREE.Vector3(1e9, 0, 0);
 function soundStep() {
@@ -572,7 +574,7 @@ function clues(dt) {
 /* ---------- main loop ---------- */
 const timer = new THREE.Timer(); timer.connect(document); let roomName = '';
 // other floors are only drawn where you can see them through a stairwell
-const STAIRS = { 'Stair landing': [1], 'Front hall': [0, 2], 'Vestibule': [2], 'Boiler room': [1], 'Pantry hall': [0], 'Child’s bedroom': [1], 'South bedroom': [1, 3], 'Spiral stair hall': [2], 'West hall': [2], 'Upstairs hall': [1, 3], 'Laundry landing': [1, 3], 'West passage': [1, 3], 'Primary bedroom': [2], 'Upper landing': [2] };
+const STAIRS = { 'Stair landing': [1], 'Front hall': [0, 2], 'Vestibule': [2], 'Boiler room': [1], 'Pantry hall': [0], 'JonBenét’s room': [1], 'South guest room': [1, 3], 'Spiral stair hall': [2], 'West hall': [2], 'Upstairs hall': [1, 3], 'Stair passage': [1, 3], 'Laundry landing': [1, 3], 'West passage': [1, 3], 'Parents’ bedroom': [2], 'Upper landing': [2] };
 const CAMQ = new THREE.Quaternion();
 const slots = [0, 1, 2, 3].map(() => ({ i: -1, w: 0 })); let lampT = 0, best = [];
 function lampStep(dt) { // hand the four glint slots to the nearest, brightest lamps, fading so nothing pops
@@ -597,10 +599,12 @@ function addHalos(list) {
 }
 let seenKey = '', seen = new Set();
 function seeRooms(l, also) {
-  const near = [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]].map(([a, b]) => ROOMS.indexOf(roomAt(pos.x + a, pos.z + b, pos.y))).filter(i => i >= 0), cell = l + '_' + Math.round(pos.x * 2) + '_' + Math.round(pos.z * 2), key = cell + '|' + near + '|' + also;
+  const near = [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]].map(([a, b]) => ROOMS.indexOf(roomAt(pos.x + a, pos.z + b, pos.y))).filter(i => i >= 0), cell = l + '_' + Math.round(pos.x * 2) + '_' + Math.round(pos.z * 2), key = cell + '|' + near + '|' + also + (Math.abs(pos.y - LEVEL[l]) > .25);
   if (key === seenKey) return; seenKey = key; seen = new Set([...near, ...(real.cells[cell] || near.flatMap(i => real.pvs[i]))]); halos.forEach(h => { h.visible = h.userData.level === l && (h.userData.room < 0 || seen.has(h.userData.room)); });
   const spots = [pos, ...[...seen].filter(i => STAIRS[ROOMS[i].name] && Math.hypot(ROOMS[i].spot.x - pos.x, ROOMS[i].spot.z - pos.z) < 11).map(i => ROOMS[i].spot)];
-  for (const i of [l, ...also]) for (const m of real.parts[i]) { const u = m.userData; m.visible = i === l ? u.room < 0 || seen.has(u.room) : spots.some(s => Math.abs(u.cx - s.x) < u.hx + 4.5 && Math.abs(u.cz - s.z) < u.hz + 4.5); }
+  const climbing = Math.abs(pos.y - LEVEL[l]) > .25; // from a level floor only the stairwell itself shows; on the stairs you can look into the rooms around it
+  for (const i of [l, ...also]) { const well = new Set(ROOMS.flatMap((r, k) => r.level === i && STAIRS[r.name]?.includes(l) ? climbing ? [k, ...real.pvs[k]] : [k] : []));
+    for (const m of real.parts[i]) { const u = m.userData; m.visible = i === l ? u.room < 0 || seen.has(u.room) : (u.room < 0 || well.has(u.room)) && spots.some(s => Math.abs(u.cx - s.x) < u.hx + 4.5 && Math.abs(u.cz - s.z) < u.hz + 4.5); } }
 }
 function frame() { window.__fs = performance.now();
   timer.update(); const dt = Math.min(Math.max(timer.getDelta(), 0), .05);
