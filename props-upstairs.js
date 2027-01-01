@@ -1,0 +1,131 @@
+// Second and third floor set dressing. All items are ordinary, invented objects.
+import * as THREE from 'three';
+import { box, cyl, ball, paint, join, mx, mz, LEVEL, WALL_H, ROOMS, U } from './house.js';
+
+const b = (w, h, d, x, y, z, c, ry = 0) => box(w, h, d, x, y, z, c, ry);
+const c = (r0, r1, h, x, y, z, col, n = 12) => cyl(r0, r1, h, x, y, z, col, n);
+// disc or rod lying along the x or z axis
+const rod = (r, len, x, y, z, col, axis, n = 10) => {
+  const g = new THREE.CylinderGeometry(r, r, len, n);
+  axis === 'x' ? g.rotateZ(Math.PI / 2) : g.rotateX(Math.PI / 2);
+  return paint(g.translate(x, y, z), col, .85);
+};
+const item = (id, name, level, x, y, h, size, info, build, rotY = 0) => ({ id, name, level, x, y, h, rotY, size, info, build: () => join(build()) });
+
+export const items = [
+  item('second-books-1', 'Stack of books', 2, 644, 430, .85, [.17, .1, .12], 'Three plain clothbound books.', () => [
+    b(.17, .035, .12, 0, .0175, 0, 0x7b3b32), b(.16, .03, .115, 0, .05, 0, 0x3f5d55), b(.15, .035, .11, 0, .0825, 0, 0xb99a5b)]),
+  item('second-plane-1', 'Model plane', 2, 662, 465, .54, [.3, .1, .26], 'A small painted model airplane.', () => [
+    rod(.025, .26, 0, .05, 0, 0xd8d5cc, 'x'), b(.07, .012, .26, .02, .05, 0, 0x3a5f8a), b(.04, .008, .1, -.11, .058, 0, 0x3a5f8a),
+    b(.04, .05, .008, -.11, .085, 0, 0xb8352f), rod(.008, .012, .137, .05, 0, 0x333333, 'x'), b(.004, .09, .012, .146, .05, 0, 0x5b4636),
+    b(.02, .03, .08, .04, .015, 0, 0x333333)]),
+  item('second-game-1', 'Board game box', 2, 595, 560, .54, [.4, .07, .28], 'A board game called Lighthouse Hop, with made-up cover art.', () => [
+    b(.4, .06, .28, 0, .03, 0, 0x2f5d7c), b(.36, .004, .24, 0, .062, 0, 0xe8dcb4), b(.07, .004, .15, -.09, .065, 0, 0xb8352f),
+    c(.045, .045, .004, -.09, .066, -.07, 0xd8b04a), c(.05, .05, .004, .07, .065, .02, 0x4f7a5c, 6), b(.11, .004, .025, .08, .065, -.07, 0x2f5d7c, .3)]),
+  item('second-radio-1', 'Table radio', 2, 530, 530, .6, [.26, .15, .115], 'A tabletop radio with two dials.', () => [
+    b(.26, .15, .1, 0, .075, 0, 0x6b4a33), b(.12, .11, .006, -.055, .075, .052, 0xc9b58c), b(.09, .035, .006, .065, .105, .052, 0xf0ead6),
+    rod(.017, .014, .04, .05, .056, 0x2b2422, 'z'), rod(.017, .014, .095, .05, .056, 0x2b2422, 'z')]),
+  item('third-brush-1', 'Hairbrush', 3, 519, 580, .85, [.22, .05, .07], 'A wooden hairbrush.', () => [
+    b(.1, .02, .065, .05, .03, 0, 0x7a5236), b(.11, .016, .025, -.055, .03, 0, 0x7a5236), b(.085, .02, .05, .05, .01, 0, 0x2b2422)]),
+  item('second-soap-1', 'Soap dish', 2, 542.5, 465.5, .82, [.09, .04, .12], 'A dish with a bar of soap.', () => [
+    b(.09, .015, .12, 0, .0075, 0, 0x9fc0c4), b(.055, .025, .08, 0, .027, 0, 0xf2e6c4)]),
+  item('second-towel-1', 'Folded towel', 2, 540, 418, .8, [.3, .07, .112], 'A neatly folded bath towel.', () => [
+    b(.3, .035, .11, 0, .0175, 0, 0xd9e2e0), b(.29, .035, .105, 0, .052, 0, 0xc9d6d4), b(.04, .002, .107, .09, .07, 0, 0x6f9296)]),
+  item('second-blocks-1', 'Wooden blocks', 2, 486, 540, .45, [.18, .12, .07], 'A few painted wooden blocks.', () => [
+    b(.06, .06, .06, -.05, .03, 0, 0xb8352f), b(.06, .06, .06, .02, .03, 0, 0x3a5f8a, .15), b(.06, .06, .06, -.015, .09, 0, 0xd8b04a, -.2)]),
+  item('second-car-1', 'Toy car', 2, 495, 545, .45, [.14, .07, .08], 'A small wooden toy car.', () => [
+    b(.14, .03, .07, 0, .033, 0, 0x4f7a5c), b(.07, .03, .065, -.01, .063, 0, 0xd8b04a),
+    ...[[-.045, -.038], [.045, -.038], [-.045, .038], [.045, .038]].map(([x, z]) => rod(.018, .012, x, .018, z, 0x2b2422, 'z', 8))]),
+  item('second-globe-1', 'Desk globe', 2, 505, 580, 1.1, [.2, .27, .2], 'A small globe on a stand.', () => [
+    c(.06, .07, .02, 0, .01, 0, 0x6b5a3c), c(.008, .008, .07, 0, .055, 0, 0x6b5a3c, 8), ball(.09, 0, .175, 0, 0x4a7f9c),
+    b(.06, .05, .012, .02, .2, .082, 0x7f9a62), b(.012, .06, .05, -.082, .16, .01, 0x7f9a62)]),
+  item('second-plant-1', 'Potted plant', 2, 434, 422, 1, [.18, .24, .18], 'A leafy plant in a clay pot.', () => [
+    c(.065, .045, .1, 0, .05, 0, 0xa8603f), ball(.06, 0, .15, 0, 0x3f6b45), ball(.042, .045, .175, .01, 0x4d7a50), ball(.042, -.04, .19, -.01, 0x568557)]),
+  item('second-soapbox-1', 'Box of laundry soap', 2, 290, 310, .95, [.18, .24, .115], 'A plain box of laundry soap with no brand.', () => [
+    b(.18, .24, .09, 0, .12, 0, 0x6f93b0), b(.13, .08, .004, 0, .13, .047, 0xf0ead6), c(.022, .022, .004, -.03, .2, .047, 0xd8b04a, 8)]),
+  item('second-keepsake-1', 'Jewelry box', 2, 190, 388, .85, [.16, .1, .11], 'A small wooden jewelry box.', () => [
+    b(.16, .07, .11, 0, .035, 0, 0x5b3322), b(.17, .025, .12, 0, .0825, 0, 0x6b3f2a), b(.02, .02, .006, 0, .06, .058, 0xd8b04a)]),
+  item('third-clock-1', 'Alarm clock', 3, 658, 534, .55, [.1, .12, .05], 'A wind-up alarm clock with two bells.', () => [
+    rod(.048, .045, 0, .058, 0, 0x8a3f36, 'z', 14), rod(.039, .004, 0, .058, .024, 0xf5f1e4, 'z', 14),
+    b(.004, .028, .002, 0, .07, .027, 0x222222), b(.022, .004, .002, .009, .058, .027, 0x222222),
+    b(.012, .014, .02, -.028, .007, 0, 0x9da3a3), b(.012, .014, .02, .028, .007, 0, 0x9da3a3),
+    c(.012, .02, .016, -.028, .108, 0, 0xb08d44, 8), c(.012, .02, .016, .028, .108, 0, 0xb08d44, 8)]),
+  item('third-glasses-1', 'Reading glasses', 3, 658, 486, .55, [.13, .035, .05], 'A pair of reading glasses.', () => [
+    ...[-.033, .033].flatMap(x => [b(.05, .004, .004, x, .033, .022, 0x2b2422), b(.05, .004, .004, x, .004, .022, 0x2b2422),
+      b(.004, .03, .004, x - .024, .018, .022, 0x2b2422), b(.004, .03, .004, x + .024, .018, .022, 0x2b2422),
+      b(.004, .004, .05, x * 1.76, .03, -.001, 0x2b2422)]), b(.02, .004, .004, 0, .028, .022, 0x2b2422)]),
+  item('third-perfume-1', 'Perfume bottle', 3, 510, 580, .85, [.07, .14, .05], 'A glass perfume bottle with no label.', () => [
+    b(.07, .085, .045, 0, .0425, 0, 0xc79bb0), c(.012, .012, .02, 0, .095, 0, 0xb08d44, 8), ball(.018, 0, .118, 0, 0xe8e2d0)]),
+  item('third-mug-1', 'Mug', 3, 308, 540, .75, [.12, .1, .09], 'A plain ceramic mug.', () => [
+    c(.042, .038, .095, 0, .0475, 0, 0x586e84, 14), c(.034, .034, .003, 0, .096, 0, 0x3a281c, 14),
+    b(.03, .012, .012, .052, .072, 0, 0x586e84), b(.012, .045, .012, .064, .05, 0, 0x586e84), b(.03, .012, .012, .05, .028, 0, 0x586e84)]),
+  item('third-shoebox-1', 'Shoe box', 3, 228, 377, .83, [.32, .12, .2], 'A plain cardboard shoe box.', () => [
+    b(.31, .095, .19, 0, .0475, 0, 0xb4956a), b(.32, .03, .2, 0, .105, 0, 0x9a7d55), b(.08, .04, .004, 0, .05, .097, 0xf0ead6)])
+];
+
+export function dress(add) {
+  // q: place a box at plan x,y with its centre h metres above the floor
+  const q = (l, x, y, h, w, t, d, col) => add(l, box(w, t, d, mx(x), LEVEL[l] + h, mz(y), col));
+  const off = m => m * U;
+
+  // curtains: level, wall axis, wall coordinate, window from, to, side into the room, colour, hem height
+  const curtains = [
+    [2, 'x', 300, 210, 250, 1, 0x6d7f62], [2, 'x', 300, 310, 340, 1, 0xb9b39c], [2, 'y', 181, 330, 370, 1, 0x6d7f62],
+    [2, 'x', 415, 440, 480, 1, 0xb98a4f, 1.02], [2, 'x', 415, 655, 690, 1, 0x58748c], [2, 'y', 703, 480, 520, -1, 0x58748c], [2, 'y', 703, 545, 575, -1, 0x58748c],
+    [2, 'x', 590, 445, 490, -1, 0xb98a4f], [2, 'x', 590, 555, 610, -1, 0xc58f7a], [2, 'x', 510, 210, 240, -1, 0xd8d5cc],
+    [2, 'x', 510, 295, 340, -1, 0xe4ddd2], // Child's bedroom: plain
+    [3, 'y', 182, 380, 405, 1, 0xa59a8a], [3, 'x', 509, 372, 408, -1, 0xa59a8a], [3, 'x', 557, 275, 325, -1, 0x8f6d66],
+    [3, 'x', 437, 455, 495, 1, 0x8f6d66], [3, 'x', 587, 440, 480, -1, 0x8f6d66], [3, 'x', 587, 610, 645, -1, 0x8f6d66]
+  ];
+  for (const [l, ax, at, a, z, s, col, hem = .9] of curtains) {
+    const d = at + s * off(.14), h = 2.3 - hem, mid = hem + h / 2;
+    const put = (along, depth, y, len, t, thick, color) => ax === 'x' ? q(l, along, depth, y, len, t, thick, color) : q(l, depth, along, y, thick, t, len, color);
+    for (const [edge, dir] of [[a, -1], [z, 1]]) for (let i = 0; i < 3; i++)
+      put(edge + dir * off(.02 + i * .06), d + s * off(i % 2 * .02), mid, .065, h, .03, col);
+    put((a + z) / 2, d, 2.32, (z - a) / U + .42, .025, .025, 0x6b5a3c);
+  }
+
+  // Child's bedroom: one lamp on the low cabinet, nothing else
+  { const X = mx(285), Z = mz(440), Y = LEVEL[2] + .8;
+    add(2, cyl(.08, .09, .025, X, Y + .012, Z, 0xbfb4a2)); add(2, cyl(.015, .015, .24, X, Y + .14, Z, 0xbfb4a2, 8)); add(2, cyl(.09, .14, .18, X, Y + .34, Z, 0xf3e6c8)); }
+
+  // mirrors: flat pale panels (level, plan x, y, centre height, width, height, faces along x)
+  for (const [l, x, y, h, w, t, alongX] of [[2, 540, 473.2, 1.45, .35, .6, false], [3, 245.1, 440, 1.45, .7, .7, true], [3, 326.9, 420, 1.45, .45, .6, true], [3, 520, 585.1, 1.45, .8, .75, false]]) {
+    q(l, x, y, h, alongX ? .02 : w + .05, t + .05, alongX ? w + .05 : .02, 0x8a7458);
+    q(l, x + (alongX ? (x > 300 ? 1 : -1) * off(.012) : 0), y + (alongX ? 0 : -off(.012)), h, alongX ? .008 : w, t, alongX ? w : .008, 0xd5e2e8);
+  }
+
+  // wall pictures with abstract shapes (level, wall face, centre along wall, axis of the wall, facing, colour)
+  for (const [l, face, along, ax, s, col] of [
+    [2, 641.9, 562, 'y', 1, 0x3a5f8a], [2, 511.9, 545, 'x', 1, 0xb8352f], [2, 423.9, 556, 'y', 1, 0x4f7a5c], [2, 406.1, 255, 'x', -1, 0xb99a5b],
+    [2, 508.1, 615, 'x', -1, 0x4a5673], [3, 667.1, 510, 'y', -1, 0x7a4a42], [3, 422.9, 545, 'y', 1, 0x3f5d55]]) {
+    const p = (a, depth, h, len, t, thick, color) => ax === 'x' ? q(l, along + off(a), face + s * off(depth), h, len, t, thick, color) : q(l, face + s * off(depth), along + off(a), h, thick, t, len, color);
+    p(0, 0, 1.55, .55, .42, .02, 0x5b4636); p(0, .012, 1.55, .49, .36, .006, 0xeee8d8);
+    p(-.1, .018, 1.58, .14, .2, .004, col); p(.07, .019, 1.5, .2, .09, .004, 0xd8b04a); p(.11, .02, 1.63, .08, .08, .004, 0x2b2422);
+  }
+
+  // towel rails with a hanging towel (level, x, y, axis of the wall, towel colour)
+  for (const [l, x, y, ax, col] of [[2, 499.9, 466, 'y', 0xc9d6d4], [2, 253, 459.9, 'x', 0xd8cbb8], [2, 215, 456.1, 'x', 0xc9d6d4], [3, 215, 414.9, 'x', 0xd8cbb8]]) {
+    const w = ax === 'x';
+    q(l, x, y, 1.2, w ? .45 : .025, .025, w ? .025 : .45, 0x9da3a3);
+    q(l, x, y, 1.03, w ? .28 : .035, .34, w ? .035 : .28, col);
+  }
+
+  // closet rails along a wall running north-south (level, x, from y, to y)
+  for (const [l, x, a, z] of [[3, 389.5, 437, 468], [2, 634, 528, 576]]) {
+    const len = (z - a) / U, mid = (a + z) / 2;
+    q(l, x, mid, 1.72, .025, .025, len, 0x9da3a3); q(l, x, mid, 1.84, .32, .03, len, 0xe9e4d6);
+    for (let i = 0; i < 5; i++) {
+      const y = a + (i + .6) * (z - a) / 5.2;
+      q(l, x, y, 1.67, .3, .02, .015, 0x6b5a3c);
+      q(l, x, y, 1.32, .3, .68, .06, [0x58748c, 0x8a8478, 0x7a4a42, 0xc9b58c, 0x3f5d55][i]);
+    }
+  }
+
+  // ceiling lights, every upstairs room except the Child's bedroom
+  for (const r of ROOMS) if (r.level >= 2 && r.name !== 'Child’s bedroom') {
+    const X = mx((r.r[0] + r.r[2]) / 2), Z = mz((r.r[1] + r.r[3]) / 2), top = LEVEL[r.level] + WALL_H[r.level];
+    add(r.level, cyl(.09, .09, .02, X, top - .012, Z, 0xb08d44, 10));
+    add(r.level, cyl(.16, .1, .07, X, top - .057, Z, 0xf7ecc4, 10));
+  }
+}
