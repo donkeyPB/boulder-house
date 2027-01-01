@@ -3,18 +3,18 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-const GAIN = { plaster: 1 / .6, wood: 1 / .6, carpet: 1 / .6, fabric: 1 / .6, leather: 1 / .6, paper: 1 / .6, concrete: 1 / .6, tile: 1 / .6 };
+const GAIN = { plaster: 1 / .6, wood: 1 / .6, carpet: 1 / .6, fabric: 1 / .6, leather: 1 / .6, paper: 1 / .6, concrete: 1 / .6, tile: 1 / .6, berber: 1 / .6, quilt: 1 / .6 };
 const ROUGH = { paint: .6, gloss: .34, metal: .28, porcelain: .1, black: .5, card: .85, needle: .7, mirror: .06 };
 
 export async function loadReal(renderer, progress) {
-  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json?v=7')).json(), RANGE = info.range;
+  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json?v=8')).json(), RANGE = info.range;
   const uLevel = { value: 1 }, uOcc = { value: 1 }, disposables = [];
   const files = ['f0', 'f1', 'f2', 'f3', 'items'], names = Object.entries(info.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean));
   const total = files.length * 4 + names.length + 5; let done = 0; const tick = k => { done += k; progress?.(done / total); };
   const retry = async f => { for (let k = 0; ; k++) try { return await f(k); } catch (e) { if (k > 1) throw e; await new Promise(r => setTimeout(r, 600)); } };
-  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url + '?v=7'; })); tick(1); };
+  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url + '?v=8'; })); tick(1); };
   // the models travel as text modules, because some hosts won't serve .glb files to every visitor
-  const model = n => retry(async () => { const b = await Promise.all((n === 'f1' ? ['f1-a.bin', 'f1-b.bin'] : [n + '.glb']).map(f => fetch(base + f + '?v=7').then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); }))); return loader.parseAsync(await new Blob(b).arrayBuffer(), base); });
+  const model = n => retry(async () => { const b = await Promise.all((({'f1': ['f1-a.bin', 'f1-b.bin', 'f1-c.bin'], 'f2': ['f2-a.bin', 'f2-b.bin']})[n] || [n + '.glb']).map(f => fetch(base + f + '?v=8').then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); }))); return loader.parseAsync(await new Blob(b).arrayBuffer(), base); });
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [glbs] = await Promise.all([
     Promise.all(files.map(f => model(f).then(g => (tick(4), g)))),
@@ -22,8 +22,9 @@ export async function loadReal(renderer, progress) {
 
   /* textures: full size for realistic, shrunk for PS3 */
   const small = (i, k) => { const c = document.createElement('canvas'); c.width = Math.max(1, i.width / k); c.height = Math.max(1, i.height / k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); return c; };
+  const handheld = matchMedia('(pointer: coarse)').matches || /Quest|Mobile/.test(navigator.userAgent); // headsets and phones have less picture memory than a computer
   const cache = {}, tex = (key, ps3, srgb, light) => cache[key + ps3] ??= (() => {
-    const t = new THREE.Texture(ps3 ? small(imgs[key], light ? 3 : 3) : imgs[key]); t.wrapS = t.wrapT = light ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+    const t = new THREE.Texture(ps3 ? small(imgs[key], light ? 3 : 3) : handheld && key.startsWith('m_atlas') ? small(imgs[key], 2) : imgs[key]); t.wrapS = t.wrapT = light ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ps3 || light ? 1 : 8; if (light) { t.channel = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; if (!ps3) { const a = small(t.image, 2); t.mipmaps = [t.image, a, small(a, 2)]; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; } } t.needsUpdate = true; return t;
   })();
 
@@ -45,7 +46,7 @@ export async function loadReal(renderer, progress) {
   const mats = {}; let vr = false;
   function material(name, kind, level, ps3, ri = -1) {
     const U = kind === 'I' ? ri >= 0 ? roomI[ri] : ONE : ri >= 0 ? roomU[ri] : uLevel;
-    const flat = vr && ['plaster', 'paper', 'carpet', 'fabric', 'concrete', 'brick', 'paint', 'card', 'rug', 'needle'].includes(name); // rough surfaces skip the reflection lookup in VR
+    const flat = vr && ['plaster', 'paper', 'carpet', 'fabric', 'concrete', 'brick', 'paint', 'card', 'rug', 'needle', 'berber', 'quilt', 'floral', 'stripe', 'planes', 'mould'].includes(name); // rough surfaces skip the reflection lookup in VR
     const key = [name, kind, kind === 'L' ? level : '', ps3, flat, ri].join('|'); if (mats[key]) return mats[key];
     const v = info.mats[name] || {};
     if (name === 'outside') { // dark window glass: a faint snowy night behind it, the lit room reflected in front
@@ -60,7 +61,7 @@ export async function loadReal(renderer, progress) {
     if (v.d) m.map = tex(name + '_d', ps3, true);
     if (v.n) { m.normalMap = m.roughnessMap = tex(name + '_n', ps3, false); m.normalScale.setScalar(ps3 ? 1.25 : name.startsWith('m_') ? 1 : .85); }
     if (v.alpha || name === 'needle') { m.alphaTest = name === 'needle' ? .4 : .5; m.side = THREE.DoubleSide; if (!ps3) { m.alphaToCoverage = true; if (name === 'needle') m.emissive.setRGB(.004, .007, .003); } }
-    if (['fabric', 'black', 'porcelain'].includes(name)) m.side = THREE.DoubleSide;
+    if (['fabric', 'black', 'porcelain', 'quilt', 'floral', 'tile'].includes(name)) m.side = THREE.DoubleSide;
     if (kind === 'L') { m.lightMap = tex('light' + level, ps3, true, true); m.lightMapIntensity = RANGE * Math.PI; }
     m.onBeforeCompile = s => {
       s.uniforms.uLevel = U; s.uniforms.uOcc = uOcc; if (!flat) boxed(s); const shiny = !ps3 && SHINY.includes(name); if (shiny) { s.uniforms.uLamp = uLamp; s.uniforms.uLampI = uLampI; }

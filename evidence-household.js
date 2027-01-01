@@ -1,5 +1,5 @@
 // Household items referred to in the record: the note pad and pen.
-import { box, cyl, join } from './house.js?v=7';
+import { box, cyl, join } from './house.js?v=8';
 
 // Pad is slightly short of true legal length so it sits within the 0.35 m table top.
 const pad = () => join([
@@ -21,6 +21,7 @@ export const items = [{
     title: 'Notepad and pen',
     blocks: [
       ['What was reported', 'A 2003 federal court opinion said the ransom note’s paper came from a pad in the house. A 1999 newspaper report said lab tests concluded a pen from the home was used to write it.'],
+      ['The pen', 'The 2003 court opinion says the pen was found back in its usual place by the kitchen telephone. Pages missing from the middle of the pad were never found.'],
       ['Practice page', 'The pad also held a page that started like a letter to “Mr. and Mrs.” Many read it as a first try at the note.'],
       ['Why it matters', 'Whoever wrote the note appears to have used what was already in the house. That alone doesn’t show who it was.'],
     ['In this model', 'Where the pad was kept is a guess. Its look and the pen’s look are approximate, and the page is left blank.']

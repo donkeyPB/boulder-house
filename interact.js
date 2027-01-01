@@ -1,7 +1,7 @@
 // The moving, sounding parts of the house: cupboards, switches, taps, piano, train, fire, and how loose things fall.
 import * as THREE from 'three';
-import { box, cyl, ball, join, mx, mz, LEVEL, ROOMS, WALLS, boxes, roomAt, levelOf, surfaces } from './house.js?v=7';
-import spots from './spots.js?v=7';
+import { box, cyl, ball, join, mx, mz, LEVEL, ROOMS, WALLS, boxes, roomAt, levelOf, surfaces } from './house.js?v=8';
+import spots from './spots.js?v=8';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 

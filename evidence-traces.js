@@ -1,6 +1,6 @@
 // Prints, traces and entry points from the record. Positions are approximate; anything you can't carry is marked `fixed`.
 import * as THREE from 'three';
-import { box, cyl, paint, join } from './house.js?v=7';
+import { box, cyl, paint, join } from './house.js?v=8';
 
 const COURT = { name: 'U.S. District Court (N.D. Ga.), 2003 ruling, via Justia', url: 'https://law.justia.com/cases/federal/district-courts/FSupp2/253/1323/2567726/' };
 const AE = { name: 'A&E', url: 'https://www.aetv.com/articles/jonbenet-ramsey-case-evidence' };
@@ -19,7 +19,7 @@ export const items = [
     card: { title: 'Hi-Tec boot print', blocks: [
       ['What was found', 'Part of a shoe print in mold on the floor of this room, showing the “Hi-Tec” brand name. The 2003 court opinion describes several recent, unidentified prints in the basement mold.'],
       ['Intruder reading', 'Detective Lou Smit saw it as a sign that an outsider had been down here. The opinion says the parents did not own Hi-Tec shoes.'],
-      ['The other reading', 'In 2002 a newspaper reported that the print came from a family member and had nothing to do with the killing. Boulder’s police chief would not confirm it. The 2003 opinion still called it unidentified.'],
+      ['The other reading', 'In 2002 a newspaper reported that the print came from a family member and had nothing to do with the killing. Boulder’s police chief would not confirm it, and the family’s lawyer disputed it. The 2003 opinion still called it unidentified.'],
       ['What it can’t show', 'When it was made. It may have been there before that night.'],
       note('The exact spot, angle and look are approximate.')], sources: [COURT, AE, DESERET] } },
   { id: 'ev-palm-print', name: 'Palm print', plain: 'Smudge on the door', level: 0, x: 658, y: 588, h: 1.2, size: [.16, .2, .03], fixed: true, decal: 'palm', onDoor: [658, 590, 0],
@@ -29,7 +29,7 @@ export const items = [
       ['Later report', 'In 2002 the Rocky Mountain News, citing an unnamed source, reported that it belonged to a relative and was unrelated to the killing.'],
       ['Why it matters less than it seems', 'A print shows that someone touched the door. It doesn’t show when.'],
       note('Its place on the door and its look are approximate.')], sources: [COURT, AE] } },
-  { id: 'ev-peanut', name: 'Packing foam and a leaf', plain: 'Bits on the floor', level: 0, x: 678, y: 607, h: 0, rotY: .6, size: [.12, .03, .1], tilt: .6,
+  { id: 'ev-peanut', name: 'Packing foam and a leaf', plain: 'Bits on the floor', level: 0, x: 684, y: 640, h: 0, rotY: .6, size: [.12, .03, .1], tilt: .6,
     build: () => join([nut(.02, 0, .4), leaf(-.03, .02, .9)]), info: 'A foam packing peanut and a dry leaf.',
     card: { title: 'Packing foam and a leaf', blocks: [
       ['What was found', 'A leaf and bits of foam packing like those in the window well outside were found in this room, reported as about 60 feet from the window.'],
@@ -39,17 +39,43 @@ export const items = [
   { id: 'ev-paint-tray', name: 'Paint tray and brushes', plain: 'Tray of art supplies', level: 0, x: 640, y: 570, h: 0, rotY: Math.PI / 2, size: [.42, .08, .26], tilt: .7,
     build: () => join([box(.42, .012, .26, 0, .006, 0, 0xd8d3c4), box(.01, .06, .26, .2, .03, 0, 0xd8d3c4), box(.01, .06, .26, -.2, .03, 0, 0xd8d3c4), box(.42, .06, .01, 0, .03, .125, 0xd8d3c4), box(.42, .06, .01, 0, .03, -.125, 0xd8d3c4), ...[0x7a2f2b, 0x2c3440, 0x8a5233].map((c, i) => box(.18, .01, .01, -.08, .02, -.06 + i * .05, c, i * .1))]), info: 'A tray of paints and brushes.',
     card: { title: 'Paint tray and brushes', blocks: [
-      ['What was reported', 'The cord used in the killing was tied to the middle piece of a broken paintbrush. Another piece of that brush was in a paint tray in the boiler room. The remaining end was never found.'],
+      ['What was reported', 'The cord used in the killing was tied to the middle piece of a broken paintbrush. Another piece of that brush was in a paint tray by the boiler room. Reports differ on whether it was just inside or just outside the door. The remaining end was never found.'],
       ['Whose it was', 'The brush was reported to be one of Patsy Ramsey’s art supplies.'],
       ['Two readings', 'Someone in the house knew where it was. Or an intruder used what was at hand, as with the notepad and pen.'],
       note('The tray’s place and contents are approximate. The broken brush is not shown.')], sources: [COURT, AE, TIMES] } },
   { id: 'ev-window', name: 'Basement window and window well', plain: 'Basement window', level: 0, x: 431.5, y: 541, h: 1.45, size: [.12, .78, 1.7], fixed: true, decal: 'glass',
     build: () => join([leaf(.25, -.5, .4), leaf(.42, .1, 1.4, 0x8a6238), leaf(.2, .62, 2.2), nut(.5, -.3, .2), nut(.32, .42, 1.1), nut(.14, .2, 2)].map(g => g.translate(0, -1.45, 0))),
     card: { title: 'Window and window well', blocks: [
-      ['What was found', 'One pane was broken and the window was open that morning. Leaves and foam packing had gathered in the well outside, and looked cleared from the middle sill. There were leaves and debris on this floor below it, and a piece of glass by the suitcase.'],
-      ['Intruder reading', 'Green plants were caught under the heavy grate outside, as if it had been lifted lately. Lou Smit pointed to a scuff on the wall here. Police tests showed a person could climb through.'],
+      ['What was found', 'There are three small windows here. A pane in the middle one was broken, and it was open that morning. Leaves and foam packing had gathered in the well outside, and looked cleared from the middle sill. There were leaves and debris on this floor below it, and a piece of glass by the suitcase.'],
+      ['Intruder reading', 'Green plants were caught under the heavy grate outside, as if it had been lifted lately. Lou Smit pointed to a scuff on the wall below the middle window. Police tests showed a person could climb through.'],
       ['The other reading', 'John Ramsey said he broke the pane himself months earlier, when locked out. Detectives noted an undisturbed spider web across part of the opening.'],
       note('The crack, leaves and foam are placed by guess.')], sources: [COURT, AE, DESERET, BUSTLE] } },
+  { id: 'ev-latch', name: 'Cellar door latch', plain: 'Wooden latch', level: 0, x: 661, y: 588, h: 2.03, size: [.14, .05, .04], fixed: true,
+    build: () => join([box(.13, .034, .018, 0, .025, 0, 0x9a7146), cyl(.006, .006, .024, 0, .013, 0, 0x8d9092, 8)]),
+    card: { title: 'Latch at the top of the cellar door', blocks: [
+      ['What was reported', 'This door was held shut by a small wooden latch high on the frame. The first officer to come down found it closed and did not open the door.'],
+      ['One reading', 'A latched door gave him little reason to think anyone was inside. Whoever left last had to close it behind them, and had to notice it up here.'],
+      ['The other reading', 'The room should have been checked. It was not opened until early afternoon.'],
+      note('Its size and exact place are approximate.')], sources: [{ name: 'Fox News', url: 'https://www.foxnews.com/us/michael-ruiz-inside-seven-hours-turned-jonbenet-ramsey-disappearance-mystery' }, { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Killing_of_JonBen%C3%A9t_Ramsey' }] } },
+  { id: 'ev-scuff', name: 'Scuff on the wall', plain: 'Mark on the wall', level: 0, x: 427.9, y: 541, h: .85, size: [.05, .5, .3], fixed: true, decal: 'scuff',
+    build: () => box(.001, .001, .001, 0, 0, 0, 0x444444),
+    card: { title: 'Scuff below the window', blocks: [
+      ['What was reported', 'A mark on the wall under the middle window, near the suitcase.'],
+      ['Intruder reading', 'It could come from someone climbing in or out.'],
+      ['What it can’t show', 'When it was made. Walls in a play and storage room pick up marks.'],
+      note('Its shape is approximate.')], sources: [AE, KDVR] } },
+  { id: 'ev-grate', name: 'Fireplace grate', plain: 'Iron grate', level: 0, x: 600, y: 422, h: 0, size: [.5, .3, .22], tilt: .6,
+    build: () => join([...[0, 1, 2, 3, 4, 5].map(i => box(.018, .02, .3, -.2 + i * .08, .14, 0, 0x26282a)), box(.46, .02, .02, 0, .12, .1, 0x26282a), box(.46, .02, .02, 0, .12, -.1, 0x26282a), ...[[-.2, .1], [.2, .1], [-.2, -.1], [.2, -.1]].map(([a, b]) => box(.02, .12, .02, a, .06, b, 0x26282a))]), info: 'A heavy iron fireplace grate.',
+    card: { title: 'Fireplace grate by a closet', blocks: [
+      ['What was reported', 'The 2003 court opinion says John Ramsey noticed a fireplace grate propped in front of a closet in the basement that morning.'],
+      ['Why it is listed', 'It looked out of place to him. Nobody has shown who put it there, or that it means anything.'],
+      note('Which closet is not stated, so this spot is a guess.')], sources: [COURT] } },
+  { id: 'ev-pry', name: 'Pry mark', plain: 'Damaged door frame', level: 1, x: 391, y: 501, h: 1.02, size: [.06, .12, .05], fixed: true, decal: 'pry',
+    build: () => box(.001, .001, .001, 0, 0, 0, 0x444444),
+    card: { title: 'Pry mark on a kitchen door', blocks: [
+      ['What was reported', 'Marks like those left by a pry tool were reported on the frame of a door to the kitchen.'],
+      ['The other reading', 'Their age was never established, and police still reported no sign of forced entry.'],
+      note('Which door, and where on the frame, are our best guess.')], sources: [TIMES, FOX] } },
   { id: 'ev-rope', name: 'Rope in a paper sack', plain: 'Paper sack', level: 2, x: 262, y: 396, h: 0, rotY: .5, size: [.4, .33, .3], tilt: .5,
     build: () => join([box(.3, .26, .17, 0, .13, 0, 0xa37c4f), cyl(.1, .1, .04, 0, .28, 0, 0xcfc8b4)]), info: 'A brown paper sack with a rope inside.',
     card: { title: 'Rope in a paper sack', blocks: [
@@ -60,7 +86,7 @@ export const items = [
   { id: 'ev-butler-door', name: 'Door found ajar', plain: 'Back door', level: 1, x: 382, y: 500.6, h: .2, size: [.8, 1.7, .05], fixed: true,
     build: () => box(.001, .001, .001, 0, 0, 0, 0x444444),
     card: { title: 'The butler door', blocks: [
-      ['What was found', 'The 2003 court opinion says this door, close to the spiral stairs where the ransom note lay, was found ajar that morning.'],
+      ['What was found', 'The 2003 court opinion says this door, close to the spiral stairs where the ransom note lay, was found ajar that morning. Elsewhere it describes a door from the kitchen, so the exact door is not certain.'],
       ['Other ways in', 'It adds that at least seven windows and one door were found open, and that the alarm was not set.'],
       ['The other reading', 'A police sergeant checked the outside doors and windows and reported no sign of forced entry. A pry mark on a kitchen door was also reported.'],
       note('This door stands in for the butler door. Its exact place is approximate.')], sources: [COURT, FOX] } },
@@ -78,9 +104,10 @@ export const outside = {
     ['Was it searched?', 'Yes. Police treated the grounds as part of the scene, and several disputed clues come from outside. This model stops at the walls, so they are listed here.'],
     ['Snow and frost', 'Sergeant Paul Reichenbach reported no fresh footprints in the snow or in the frost on the grass. Others answer that the walkways were bare. The 2003 court opinion says there was no snow on them, so no footprints would show.'],
     ['Window well', 'Behind the house, under a removable metal grate. Green plants were caught beneath the grate, and leaves and packing foam had been moved on the sill.'],
-    ['Baseball bat', 'Found on the north side of the house. Fibers on it matched the basement carpet. The parents said it wasn’t theirs; whether it belonged to the family has been disputed.'],
+    ['Baseball bat', 'Found on the north side of the house. Fibers on it were reportedly consistent with the basement carpet. The parents said it wasn’t theirs; whether it belonged to the family has been disputed.'],
+    ['Christmas lights', 'Two windows were reported slightly open so that cords for outdoor lights could pass through. Which windows is not clear.'],
     ['Doors and windows', 'Police reported no forced entry. But several windows and a door were found open or unlocked, and a pry mark was reported on a kitchen door.'],
-    ['A scream', 'A neighbor across the street reported hearing a scream in the early hours. Tests suggested a basement vent could carry sound to the street better than up through the house.']
+    ['A scream', 'A neighbor across the street reported hearing a scream in the early hours. That memory has since been questioned. Tests suggested a basement vent could carry sound to the street better than up through the house.']
   ],
   sources: [COURT, FOX, DESERET, BUSTLE]
 };
@@ -91,6 +118,12 @@ export const materials = {
     ['Duct tape', 'John Ramsey said he took a piece of tape from his daughter’s mouth. No matching roll was found in the house.'],
     ['Fibers on the tape', 'Four fibers were reported to be consistent with a jacket Patsy Ramsey wore that night. Everyday contact at home could also explain that.'],
     ['Fibers nobody matched', 'The 2003 opinion says brown cotton fibers on the tape, cord and paintbrush matched nothing in the house. Dark animal hairs on the tape were not matched either.'],
+    ['Garland', 'Fibers consistent with the Christmas garland on the spiral stairs were reported in the autopsy.'],
+    ['Blanket and nightgown', 'A white blanket was found in the cellar, with a nightgown nearby. They are described here in words only.'],
+    ['In her bedroom', 'The court’s account says there was no sign of a struggle and the bed was not wet. Fibers consistent with the cord were reported in the bed.'],
+    ['How the scene was handled', 'Only the bedroom was sealed at first. Friends moved through the house and kitchen surfaces were wiped. That makes many small traces hard to read.'],
+    ['Basement lights', 'The opinion says they were already on when the basement was first searched, at about 6:15 a.m.'],
+    ['Items listed in warrants', 'Police took or listed a golf club, a baseball bat, rope, pens and markers, and computers, among other things.'],
     ['Practice page', 'The notepad also held a page that began like a letter to “Mr. and Mrs.” It is often called a practice note.'],
     ['Keep in mind', 'Much of this comes from one side’s court filings or from unnamed sources. Few lab reports have been made public.']
   ],

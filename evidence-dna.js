@@ -6,6 +6,7 @@ export const page = {
     ['The unknown profile', 'Early testing found DNA from an unidentified male. Later testing of clothing found DNA that prosecutors said matched it.'],
     ['Late 2007', 'Prosecutors sent clothing to Bode Technology for “touch DNA” testing.'],
     ['July 2008 letter', 'District Attorney Mary Lacy said the results pointed to the same unidentified male. She wrote to John Ramsey, apologizing and saying the DNA had vindicated the family.'],
+    ['June 2008 lab report', '9NEWS found that the lab’s own report said the DNA on the long johns was not an exact match to the unknown profile.'],
     ['Later reporting', '9NEWS compared those claims with the lab reports. One 2008 result likely mixed JonBenét’s DNA with that of at least two others.'],
     ['Experts’ view', 'Outside experts called the match far from conclusive. Two said the profile might not come from one person.'],
     ['The other side', 'John Ramsey’s lawyer said he supported Lacy’s conclusion.'],

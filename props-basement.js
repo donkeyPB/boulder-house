@@ -1,6 +1,6 @@
 // Basement props: ordinary household things only. Storage cellar gets nothing here.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join, mx, mz, LEVEL } from './house.js?v=7';
+import { box, cyl, ball, paint, join, mx, mz, LEVEL } from './house.js?v=8';
 
 const item = (id, name, x, y, h, size, build, info, rotY = 0) => ({ id: 'base-' + id, name, level: 0, x, y, h, rotY, size, build, info });
 // cylinder lying along x or z
@@ -32,7 +32,7 @@ export const items = [
     ball(.012, .03, .09, 0, 0xc9a44a)
   ]), 'A small model steam engine from the train table.'),
 
-  item('screw-jar', 'Jar of screws', 503, 517, 1.8, [.11, .16, .11], () => join([
+  item('screw-jar', 'Jar of screws', 533, 494, 1.8, [.11, .16, .11], () => join([
     cyl(.052, .052, .02, 0, .01, 0, 0xbfd0cc), cyl(.05, .05, .09, 0, .065, 0, 0x8c8f90),
     cyl(.052, .052, .02, 0, .12, 0, 0xbfd0cc), cyl(.045, .045, .022, 0, .141, 0, 0xc9a44a),
     ...Array.from({ length: 8 }, (_, i) => box(.008, .045, .008, Math.cos(i * .8) * .051, .05 + (i % 3) * .022, Math.sin(i * .8) * .051, 0x5e6163, i))
@@ -122,7 +122,7 @@ export function dress(add) {
   B(.32, .34, .012, 508.5, 1.855, 445, 0xdfe3d6);
   B(.24, .28, .012, 542.5, 1.885, 462, 0x8fa9b8);
 
-  // pegboard on the hobby room north wall: hammer, mallet, wrenches, level, brush (no blades)
+  // pegboard on the train room north wall: hammer, mallet, wrenches, level, brush (no blades)
   const z = 488.9, f = 490;
   B(1.3, .8, .025, 470, 1.45, z, 0xa58a5e);
   B(1.34, .03, .035, 470, 1.865, z, 0x6b5a3c); B(1.34, .03, .035, 470, 1.035, z, 0x6b5a3c);

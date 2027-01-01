@@ -1,6 +1,6 @@
 // Main floor: ordinary grabbable items and fixed set dressing. Nothing here is part of the case.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join, mx, mz } from './house.js?v=7';
+import { box, cyl, ball, paint, join, mx, mz } from './house.js?v=8';
 
 const torus = (r, t, x, y, z, col, seg = 16, arc = Math.PI * 2) => paint(new THREE.TorusGeometry(r, t, 6, seg, arc).translate(x, y, z), col);
 const disc = (r, x, y, z, col, n = 12) => paint(new THREE.CircleGeometry(r, n).translate(x, y, z), col);
@@ -40,11 +40,11 @@ const item = (id, name, x, y, h, size, build, info, rotY = 0) => ({ id: 'main-' 
 const MANTEL = 1.102;
 
 export const items = [
-  item('mug-1', 'Coffee mug', 455, 447, .94, [.12, .1, .09], mug(0x3f6d8e), 'A blue mug left on the kitchen island.'),
-  item('mug-2', 'Coffee mug', 481, 537, .75, [.12, .1, .09], mug(0xb99a5b), 'A mustard mug on the breakfast table.', 2.2),
+  item('mug-1', 'Coffee mug', 438, 468, .94, [.12, .1, .09], mug(0x3f6d8e), 'A blue mug left on the kitchen counter.'),
+  item('mug-2', 'Coffee mug', 497, 543, .75, [.12, .1, .09], mug(0xb99a5b), 'A mustard mug on the breakfast table.', 2.2),
   item('mug-3', 'Coffee mug', 311, 516, .75, [.12, .1, .09], mug(0x5b6d4f), 'A green mug at the corner of the study desk.', -.6),
   item('kettle', 'Kettle', 413, 423, .93, [.24, .22, .19], kettle, 'A red stovetop kettle.', -.4),
-  item('plate-1', 'Plate', 495, 551, .75, [.25, .03, .25], plate(0x44586b), 'A plate with a blue rim.'),
+  item('plate-1', 'Plate', 478, 535, .75, [.25, .03, .25], plate(0x44586b), 'A plate with a blue rim.'),
   item('plate-2', 'Plate', 522, 637, .75, [.25, .03, .25], plate(0x7a2f2b), 'A dinner plate with a red rim.'),
   item('plate-3', 'Plate', 560, 653, .75, [.25, .03, .25], plate(0x7a2f2b), 'A dinner plate with a red rim.'),
   item('candle-1', 'Candle', 541, 645, .75, [.13, .23, .13], candle(0xf1e6c8), 'A cream candle in a brass holder.'),
@@ -98,9 +98,9 @@ export function dress(add) {
     onWall(x, y, ry, 0, g);
   };
   curtains(703, 535, W, 70 / 22.7, 0xd9c9a0);
-  curtains(505, 700, N, 50 / 22.7, 0x8a3b34);
-  curtains(577, 700, N, 50 / 22.7, 0x8a3b34);
-  curtains(462, 645, E, 50 / 22.7, 0x8a3b34);
+  curtains(505, 716, N, 50 / 22.7, 0x8a3b34);
+  curtains(577, 716, N, 50 / 22.7, 0x8a3b34);
+  curtains(462, 655, E, 50 / 22.7, 0x8a3b34);
   curtains(424, 540, E, 50 / 22.7, 0xc9b58c);
   curtains(300, 557, N, 50 / 22.7, 0x44586b);
 
@@ -147,7 +147,7 @@ export function dress(add) {
   const rack = [box(.9, .025, .09, 0, 0, .045, 0x7a5236), box(.9, .025, .09, 0, .38, .045, 0x7a5236), box(.9, .02, .02, 0, .07, .085, 0x7a5236), box(.9, .02, .02, 0, .45, .085, 0x7a5236)];
   for (const s of [-1, 1]) rack.push(box(.03, .72, .09, s * .45, .26, .045, 0x7a5236));
   for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) { const x = -.28 + i * .28, y = .13 + r * .38; rack.push(disc(.115, x, y, .04, 0xf4f1e8, 18), disc(.07, x, y, .043, [0x44586b, 0x7a2f2b, 0x3f5d55][(i + r) % 3], 14), disc(.045, x, y, .046, 0xf4f1e8, 12)); }
-  onWall(345, 388, E, 1.3, rack);
+  // (the detailed house has its own plate rack over the hall table)
 
   // coat hooks above the mudroom bench (south wall, faces north)
   const hooks = [box(1.1, .09, .025, 0, 0, .012, 0x6b3f2a)];
