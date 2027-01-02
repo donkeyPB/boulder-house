@@ -1,9 +1,10 @@
 // The realistic and PS3-style looks. Geometry, light and reflections were made in Blender (Cycles) and baked.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeSky } from './sky.js?v=11';
-import { paneMaterial } from './panes.js?v=11';
+import { makeSky } from './sky.js?v=12';
+import { paneMaterial } from './panes.js?v=12';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 
 // The picture's tone: one smooth curve with a soft toe and clean whites, worked on slightly muted colour so reds and pinks keep their hue as they brighten. Far cheaper than AgX (no logarithms or powers).
 // If you change these numbers, change tone() in art/pack_panes.py too and run it again: the window pictures are made for this curve.
@@ -17,17 +18,17 @@ const GAIN = { plaster: 1 / .6, wood: 1 / .6, carpet: 1 / .6, fabric: 1 / .6, le
 const ROUGH = { paint: .6, gloss: .34, metal: .28, porcelain: .1, black: .5, card: .85, needle: .7, mirror: .06 };
 
 export async function loadReal(renderer, progress) {
-  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json?v=11')).json(), RANGE = info.range;
+  const base = new URL('./', import.meta.url).href, info = await (await fetch(base + 'real.json?v=12')).json(), RANGE = info.range;
   const uLevel = { value: 1 }, uOcc = { value: 1 }, disposables = [];
   const files = ['f0', 'f1', 'f2', 'f3', 'items'], names = Object.entries(info.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean));
   const total = files.length * 4 + names.length + 5 + 30; let done = 0; const tick = k => { done += k; progress?.(done / total); };
   const retry = async f => { for (let k = 0; ; k++) try { return await f(k); } catch (e) { if (k > 1) throw e; await new Promise(r => setTimeout(r, 600)); } };
-  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url + '?v=11'; })); tick(1); };
+  const imgs = {}, img = async (key, url) => { imgs[key] = await retry(() => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('picture ' + key)); i.src = url + '?v=12'; })); tick(1); };
   // the models travel as text modules, because some hosts won't serve .glb files to every visitor
-  const model = n => retry(async () => { const b = await Promise.all((({'f1': ['f1-a.bin', 'f1-b.bin', 'f1-c.bin'], 'f2': ['f2-a.bin', 'f2-b.bin'], 'ext': ['ext-a.bin', 'ext-b.bin']})[n] || [n + '.glb']).map(f => fetch(base + f + '?v=11').then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); }))); return loader.parseAsync(await new Blob(b).arrayBuffer(), base); });
+  const model = n => retry(async () => { const b = await Promise.all((({'f1': ['f1-a.bin', 'f1-b.bin', 'f1-c.bin'], 'f2': ['f2-a.bin', 'f2-b.bin'], 'ext': ['ext-a.bin', 'ext-b.bin']})[n] || [n + '.glb']).map(f => fetch(base + f + '?v=12').then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); }))); return loader.parseAsync(await new Blob(b).arrayBuffer(), base); });
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   // the garden and the outside walls load alongside; if they fail, the house still opens with its outside doors locked
-  let xinfo = null, xglb = null; const outside = (async () => { try { const x = await (await fetch(base + 'ext.json?v=11')).json(), have = new Set(names), more = Object.entries(x.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean)).filter(n => !have.has(n));
+  let xinfo = null, xglb = null; const outside = (async () => { try { const x = await (await fetch(base + 'ext.json?v=12')).json(), have = new Set(names), more = Object.entries(x.mats).flatMap(([m, v]) => [v.d && m + '_d', v.n && m + '_n'].filter(Boolean)).filter(n => !have.has(n));
     const [g] = await Promise.all([model('ext').then(g => (tick(4), g)), ...more.map(n => img(n, base + '' + n + '.webp')), ...['xlight', 'xhouse', 'xenv'].map(n => img(n, base + n + '.webp'))]); xinfo = x; xglb = g; info.mats = { ...x.mats, ...info.mats }; } catch (e) { console.warn('outside', e); } })();
   const [glbs] = await Promise.all([
     Promise.all(files.map(f => model(f).then(g => (tick(4), g)))),
@@ -60,11 +61,11 @@ export async function loadReal(renderer, progress) {
   /* lamps glint on floors, counters and polished wood: the four that matter most from where you stand */
   const uLamp = { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uLampI = { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, SHINY = ['oak', 'check', 'tile', 'wood', 'gloss', 'leather'];
   const mats = {}; let vr = false;
-  function material(name, kind, level, ps3, ri = -1) {
+  function material(name, kind, level, ps3, ri = -1, twin = false) { // a batch has its own copy of each surface: one shared with single meshes would be set up again at every switch
     const ext = kind[0] === 'X'; if (ext && kind !== 'XP') ri = -1;
     const U = kind === 'I' ? ri >= 0 ? roomI[ri] : ONE : ri >= 0 ? roomU[ri] : uLevel;
     const flat = ext && !['metal', 'leather', 'gloss'].includes(name) || vr && (ext && name !== 'metal' && name !== 'leather') || vr && ['plaster', 'paper', 'carpet', 'fabric', 'concrete', 'brick', 'paint', 'card', 'rug', 'needle', 'berber', 'quilt', 'floral', 'stripe', 'planes', 'mould'].includes(name); // rough surfaces skip the reflection lookup in VR
-    const key = [name, kind, kind === 'L' ? level : '', ps3, flat, ri].join('|'); if (mats[key]) return mats[key];
+    const key = [name, kind, kind === 'L' ? level : '', ps3, flat, ri, twin].join('|'); if (mats[key]) return mats[key];
     const v = info.mats[name] || {};
     if (name === 'outside') return mats[key] = paneMaterial({ imgs, boxed, uLevel: U, ps3 }); // window glass: the garden behind it, seen along your own line of sight, and a faint reflection of the lit room
     if (name === 'xpane') { // lit windows seen from the garden: a picture of the real room behind, as bright as that room's lights
@@ -153,9 +154,80 @@ export async function loadReal(renderer, progress) {
   let look = 'real';
   // every room has its own light level: rooms that are switched off get their own copies of the materials
   const rgba = g => { const c = g.attributes.color; if (!c || c.itemSize !== 3) return; const a = new Float32Array(c.count * 4); for (let i = 0; i < c.count; i++) { a[i * 4] = c.getX(i); a[i * 4 + 1] = c.getY(i); a[i * 4 + 2] = c.getZ(i); a[i * 4 + 3] = 1; } g.setAttribute('color', new THREE.BufferAttribute(a, 4)); }; // one layout for all: mixed ones make three.js set the shared material up again at every draw
-  const assign = o => { rgba(o.geometry); const i = o.userData.room ?? -1; o.material = material(...o.userData.r, look === 'ps3', i >= 0 && dimmed.has(i) ? i : -1); };
+  const assign = o => { if (o.isBatchedMesh) { o.userData.src = material(...o.userData.r, look === 'ps3'); o.material = material(...o.userData.r, look === 'ps3', -1, true); return; }
+    rgba(o.geometry); const i = o.userData.room ?? -1; o.material = material(...o.userData.r, look === 'ps3', i >= 0 && dimmed.has(i) ? i : -1); };
   const syncRooms = () => { uLevel.value = level; for (let i = 0; i < roomL.length; i++) { roomU[i].value = level * roomL[i]; roomI[i].value = roomL[i]; } for (const k in mats) { const b = mats[k].userData.boost; if (b) { const i = mats[k].userData.ri; mats[k].color.setScalar(b * (.03 + .97 * level * (i >= 0 ? roomL[i] : 1))); } } };
+
+  /* Many pieces, few draw calls. Every piece that shares a surface goes into one BatchedMesh (a single multi-draw call). The original meshes stay where they are and
+     stay in charge: each frame their visibility, place and material are copied to their slot, and a piece that needs its own material (a room switched off) simply
+     draws itself again. So culling by room, doors, grabbing and picking work as before. */
+  const FAR = 8, batches = [], slots = [], glows = [], NOT = () => false, FR = new THREE.Frustum(), PM = new THREE.Matrix4(), SPH = new THREE.Sphere(), TM = new THREE.Matrix4(), V = new THREE.Vector3(), last = new THREE.Vector3(1e9, 0, 0); let stamp = 0;
+  const padded = g => { const out = new THREE.BufferGeometry(); for (const key in g.attributes) { const a = g.attributes[key], il = a.isInterleavedBufferAttribute, S = il ? a.data.array : a.array, st = il ? a.data.stride : a.itemSize, at = il ? a.offset : 0, w = a.itemSize, B = S.BYTES_PER_ELEMENT;
+      let n = w; while (n * B % 4) n++; const d = new S.constructor(a.count * n); for (let i = 0; i < a.count; i++) for (let c = 0; c < w; c++) d[i * n + c] = S[i * st + at + c]; out.setAttribute(key, new THREE.BufferAttribute(d, n, a.normalized)); } // every attribute on a four-byte step, as the graphics chip likes it
+    out.setIndex(g.index); return out; };
+  /* A plainer copy of an outdoor piece, used when it is more than a few steps away: nothing moves by more than FAR_ERR, and edges, colours and baked light are
+     respected, so from there it looks the same with far fewer triangles (the street and garden are the heaviest views). */
+  const FAR_ERR = .015, WEIGH = { _light: .3, color: .3, normal: .02, uv: .05, uv1: .3 };
+  function farCopy(g, matrix) {
+    if (!MeshoptSimplifier.supported || g.index.count < 900) return null;
+    const p = g.attributes.position, n = p.count, P = new Float32Array(n * 3), v = new THREE.Vector3(); for (let i = 0; i < n; i++) v.fromBufferAttribute(p, i).applyMatrix4(matrix).toArray(P, i * 3); // measured in metres
+    const list = Object.keys(WEIGH).filter(k => g.attributes[k]).map(k => [g.attributes[k], WEIGH[k], Math.min(3, g.attributes[k].itemSize)]), st = list.reduce((s, q) => s + q[2], 0), A = new Float32Array(n * st), w = []; for (const q of list) for (let c = 0; c < q[2]; c++) w.push(q[1]);
+    for (let i = 0; i < n; i++) { let j = i * st; for (const [a, , size] of list) for (let c = 0; c < size; c++) A[j++] = a.getComponent(i, c); }
+    const ix = Uint32Array.from(g.index.array), [out] = MeshoptSimplifier.simplifyWithAttributes(ix, P, 3, A, st, w, null, 0, FAR_ERR, ['ErrorAbsolute']); if (out.length > ix.length * .8 || !out.length) return null;
+    const full = padded(g), at = new Int32Array(n).fill(-1), from = [], idx = new (n > 65535 ? Uint32Array : Uint16Array)(out.length); for (let i = 0; i < out.length; i++) { const q = out[i]; if (at[q] < 0) { at[q] = from.length; from.push(q); } idx[i] = at[q]; }
+    const small = new THREE.BufferGeometry(); for (const key in full.attributes) { const a = full.attributes[key], w = a.itemSize, d = new a.array.constructor(from.length * w); for (let i = 0; i < from.length; i++) for (let c = 0; c < w; c++) d[i * w + c] = a.array[from[i] * w + c]; small.setAttribute(key, new THREE.BufferAttribute(d, w, a.normalized)); }
+    small.setIndex(new THREE.BufferAttribute(idx, 1)); return small;
+  }
+  function batch(world) {
+    const sets = new Map(); world.updateMatrixWorld(true);
+    world.traverse(o => { const r = o.userData.r, g = o.geometry; if (!o.isMesh || !r || o.isBatchedMesh || o.isInstancedMesh || o.isSkinnedMesh || !g.index || o.material.transparent || g.drawRange.count !== Infinity || Object.keys(g.morphAttributes).length) return;
+      const flip = o.matrixWorld.determinant() < 0; // mirrored pieces (left-hand cupboard doors) go in a mirrored batch, so their faces stay the right way out
+      const moves = r[1] === 'I', order = moves ? o.renderOrder : r[1][0] === 'X' ? 0 : o.material.alphaTest ? -1 : r[1] === 'L' ? -5 : -4; // (after the big pieces of the room you're in, which keep -7 and -6)
+      const key = [r, order, flip, Object.keys(g.attributes).sort().map(q => { const a = g.attributes[q]; return q + a.itemSize + a.normalized + (a.isInterleavedBufferAttribute ? a.data.array : a.array).constructor.name; })].join('|');
+      (sets.get(key) || sets.set(key, []).get(key)).push({ o, moves, order, flip }); });
+    for (const list of sets.values()) { const r = list[0].o.userData.r, fars = new Map(); if (r[1] === 'XV' || r[1] === 'XL') for (const e of list) { const f = farCopy(e.o.geometry, e.o.matrixWorld); if (f) fars.set(e.o.geometry, f); }
+      if (list.length < 2 && !fars.size) continue;
+      const geos = [...new Set(list.map(e => e.o.geometry))], all = [...geos, ...fars.values()];
+      const b = new THREE.BatchedMesh(list.length, all.reduce((n, g) => n + g.attributes.position.count, 0), all.reduce((n, g) => n + g.index.count, 0), material(...r, look === 'ps3', -1, true));
+      b.perObjectFrustumCulled = false; b.sortObjects = true; b.frustumCulled = false; b.matrixAutoUpdate = false; b.renderOrder = list[0].order; b.userData = { r, room: -1, src: material(...r, look === 'ps3') }; b.visible = false; if (list[0].flip) { b.scale.x = -1; b.updateMatrix(); }
+      // nearest first inside a batch, worked out again only when what shows changes or you've moved a step, and once for both eyes
+      const sort = b.onBeforeRender; b.onBeforeRender = function (a1, a2, a3, a4, a5, a6) { if (this.userData.stamp === stamp && !this._visibilityChanged) return; this.userData.stamp = stamp; sort.call(this, a1, a2, a3, a4, a5, a6); };
+      const ids = new Map(geos.map(g => [g, b.addGeometry(padded(g))])), farIds = new Map([...fars].map(([g, f]) => [g, b.addGeometry(f)]));
+      for (const e of list) { const o = e.o, g = o.geometry; e.b = b; e.g = g; e.id = b.addInstance(ids.get(g)); e.near = ids.get(g); e.far = farIds.get(g); e.lod = false; b.setMatrixAt(e.id, e.flip ? TM.makeScale(-1, 1, 1).multiply(o.matrixWorld) : o.matrixWorld); b.setVisibleAt(e.id, false); e.shown = false; e.own = o.intersectsFrustum;
+        e.box = new THREE.Box3(); if (e.moves) { e.at = new Float32Array(16); if (!g.boundingSphere) g.computeBoundingSphere(); } else { e.box.setFromObject(o).expandByScalar(.02); const d = e.box.getSize(V).toArray().sort((a, b) => b - a); e.big = d[1] > 1.2; } slots.push(e); }
+      batches.push(b); meshes.push(b); world.add(b); b.updateMatrixWorld(true);
+    }
+    // small glows that come and go (flames and the like): one instanced draw per picture instead of one each; added light, so order doesn't matter
+    const by = new Map(); world.traverse(o => { if (o.isSprite && o.userData.level === undefined && o.material.blending === THREE.AdditiveBlending && o.material.depthTest && !o.material.rotation) (by.get(o.material.map) || by.set(o.material.map, []).get(o.material.map)).push(o); });
+    for (const [map, list] of by) { if (list.length < 3) continue; const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+      for (const [k, w] of [['at', 3], ['size', 2], ['tint', 4]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(list.length * w), w).setUsage(THREE.DynamicDrawUsage));
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: map } }, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false,
+        vertexShader: 'attribute vec3 at; attribute vec2 size; attribute vec4 tint; varying vec2 u; varying vec4 c; void main(){ u = uv; c = tint; vec4 p = viewMatrix * vec4( at, 1. ); p.xy += position.xy * size; gl_Position = projectionMatrix * p; }',
+        fragmentShader: 'uniform sampler2D map; varying vec2 u; varying vec4 c; void main(){ gl_FragColor = texture2D( map, u ) * c;\n#include <colorspace_fragment>\n}' }));
+      m.frustumCulled = false; m.renderOrder = list[0].renderOrder; m.visible = false; world.add(m); glows.push({ m, list, own: list[0].intersectsFrustum }); }
+  }
+  function sync(renderer, scene, camera) {
+    const on = cull.tight && cull.batch !== false; FR.setFromProjectionMatrix(PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+    V.setFromMatrixPosition(camera.matrixWorld); if (V.distanceToSquared(last) > .09) { last.copy(V); stamp++; }
+    for (let i = 0; i < batches.length; i++) batches[i].count = 0;
+    for (let i = 0; i < slots.length; i++) { const e = slots[i], o = e.o, b = e.b, mine = on && o.material === b.userData.src && o.geometry === e.g && !(e.big && o.renderOrder < -5);
+      o.intersectsFrustum = mine ? NOT : e.own; // big walls and floors round you draw themselves first, so what they hide is never coloured in
+      let show = false; if (mine) { let p = o; while (p.visible && p !== scene && p.parent) p = p.parent; show = p === scene && p.visible; }
+      if (show && e.moves) { const m = o.matrixWorld.elements, at = e.at; let k = 0; while (k < 16 && at[k] === Math.fround(m[k])) k++; if (k < 16) { at.set(m); b.setMatrixAt(e.id, e.flip ? TM.makeScale(-1, 1, 1).multiply(o.matrixWorld) : o.matrixWorld); SPH.copy(e.g.boundingSphere).applyMatrix4(o.matrixWorld); SPH.getBoundingBox(e.box); } }
+      if (show) show = FR.intersectsBox(e.box);
+      if (show && e.far !== undefined) { const d = e.box.distanceToPoint(V), far = e.lod ? d > FAR - 1 : d > FAR; if (far !== e.lod) { e.lod = far; b.setGeometryIdAt(e.id, far ? e.far : e.near); } } // (a metre of slack so it doesn't flick at the boundary)
+      if (show !== e.shown) { e.shown = show; b.setVisibleAt(e.id, show); }
+      if (show) b.count++; }
+    for (let i = 0; i < batches.length; i++) batches[i].visible = batches[i].count > 0;
+    for (let i = 0; i < glows.length; i++) { const { m, list, own } = glows[i], G = m.geometry.attributes; let n = 0;
+      for (let j = 0; j < list.length; j++) { const o = list[j]; o.intersectsFrustum = on ? NOT : own; if (!on) continue; let p = o; while (p.visible && p !== scene && p.parent) p = p.parent; const c = o.material; if (p !== scene || !p.visible || c.opacity < .004) continue;
+        const w = o.matrixWorld.elements; G.at.setXYZ(n, w[12], w[13], w[14]); G.size.setXY(n, Math.hypot(w[0], w[1], w[2]), Math.hypot(w[4], w[5], w[6])); G.tint.setXYZW(n++, c.color.r, c.color.g, c.color.b, c.opacity); }
+      m.geometry.instanceCount = n; m.visible = n > 0; if (n) G.at.needsUpdate = G.size.needsUpdate = G.tint.needsUpdate = true; }
+  }
+  // pictures go to the graphics chip a few at a time while loading, not in a lump the first time a room comes into view
+  async function warm() { const all = new Set(); for (const m of Object.values(mats)) for (const t of [m.map, m.normalMap, m.lightMap]) if (t) all.add(t); let n = 0; for (const t of all) { renderer.initTexture(t); if (++n % 4 === 0) await new Promise(r => setTimeout(r)); } }
   const api = {
+    async batch(world, scene) { await MeshoptSimplifier.ready; batch(world); scene.onBeforeRender = sync; await warm(); }, batches,
     parts,
     floors, items, envs, env, setEnv, cull, uLevel, range: info.envRange || RANGE,
     dress(root) { root.traverse(o => { if (o.isMesh && o.userData.r) { if (!meshes.includes(o)) meshes.push(o); assign(o); } }); },

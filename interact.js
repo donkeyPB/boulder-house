@@ -1,7 +1,7 @@
 // The moving, sounding parts of the house: cupboards, switches, taps, piano, train, fire, and how loose things fall.
 import * as THREE from 'three';
-import { box, cyl, ball, join, mx, mz, LEVEL, ROOMS, WALLS, boxes, roomAt, levelOf, surfaces } from './house.js?v=11';
-import spots from './spots.js?v=11';
+import { box, cyl, ball, join, mx, mz, LEVEL, ROOMS, WALLS, boxes, roomAt, levelOf, surfaces } from './house.js?v=12';
+import spots from './spots.js?v=12';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 
@@ -109,7 +109,10 @@ export function makeInteract(C) {
       const node = new THREE.Group(), leaf = new THREE.Group(); node.position.set(s.x, LEVEL[s.l] + s.z, -s.y); node.rotation.y = s.rot; node.add(leaf); floors[s.l].add(node);
       const m = new THREE.Mesh(g0, sm.material); m.scale.set((s.left ? 1 : -1) * s.w / (id === 'cup-fridge' ? .343 : .45), s.h / { 'cup-fridge': 1.79, 'cup-wall': .69, 'cup-tall': 1.86, 'cup-door': .62 }[id], 1); leaf.add(m);
       const f = V(0, 0, -.3).applyAxisAngle(UP, s.rot).add(node.position), room = ROOMS.indexOf(roomAt(f.x, f.z, LEVEL[s.l] + .1)); m.userData.r = [s.m === 'wood' ? 'wood' : 'gloss', 'I', 0]; if (s.m === 'wood' && !g0.attributes.uv) m.userData.r[0] = 'gloss'; m.userData.room = room; R.dress(m);
-      const o = { kind: 'cup', node: leaf, leaf, piv: node, left: s.left, t: 0, goal: 0, sign: s.left ? 1 : -1, room, level: s.l, label: s.kind === 'fridge' ? 'Refrigerator' : 'Cupboard', slack: .1 }; m.userData.act = o; active.push(m); cups.push(o); list.push(o);
+      const o = { kind: 'cup', node: leaf, leaf, piv: node, left: s.left, t: 0, goal: 0, sign: s.left ? 1 : -1, room, level: s.l, label: s.kind === 'fridge' ? 'Refrigerator' : 'Cupboard', slack: .1 };
+      // two places on the second floor have their own names (positions from the layout; q is in Blender metres)
+      if (s.l === 2 && s.kind !== 'fridge') { const dc = Math.hypot(q.x + 1.476, q.y - 2.291), dh = Math.hypot(q.x + 2.07, q.y - 1.762);
+        if (dh < .75 && dh < dc) { o.label = 'Laundry chute'; o.note = 'A laundry chute. One source places it in this hall; not confirmed.'; } else if (dc < .75) o.label = 'Closet'; } m.userData.act = o; active.push(m); cups.push(o); list.push(o);
     }
   }
 
@@ -171,7 +174,7 @@ export function makeInteract(C) {
     realize(R) { real = R; meshes.forEach(dress); buildCups(R); for (const [l, x, y, z, p, r, c] of R.lamps) { if (z < .6 || z > 1.3 && z < 1.5 || c && c[1] < .7 || z > 2.1 && z < 2.2) continue; const i = ROOMS.indexOf(roomAt(x, -y, LEVEL[l] + .1)); if (i >= 0) gadget(l, V(x, LEVEL[l] + z, -y), [.34, .34, .34], 'Lamp', () => { sfx('click', !on[i]); flip(i); }, { room: i, slack: .35 }); } },
     step(dt) {
       const t = performance.now() / 1000; for (const f of steps) f(dt, t); real?.fade(dt);
-      for (const o of cups) { if (!o.grip && o.t !== o.goal) { const was = o.t; o.t += Math.sign(o.goal - o.t) * Math.min(Math.abs(o.goal - o.t), dt * 2.9); if (o.t === 0 && was > 0) sfx('cupboard', o.piv.getWorldPosition(V()), false); } swingCup(o); }
+      for (const o of cups) { if (!o.grip && o.t !== o.goal) { const was = o.t; o.t += Math.sign(o.goal - o.t) * Math.min(Math.abs(o.goal - o.t), dt * 2.9); if (o.t === 0 && was > 0) sfx('cupboard', o.piv.getWorldPosition(V()), false); } swingCup(o); if (o.note) { if (o.t > .05 && !o.told) { o.told = true; say(o.note, 5); } else if (o.t === 0) o.told = false; } }
       for (const g of list) { const n = g.piv || g.node; if (n) n.visible = C.mode() !== 'walk' || seenRoom(g.room, g.level) && C.near(n.position, g.kind === 'cup' ? 5 : g.label === 'Fireplace' ? 12 : 7); }
     }
   };

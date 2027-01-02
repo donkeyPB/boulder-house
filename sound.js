@@ -1,15 +1,15 @@
-// Every sound here is synthesised in the browser: no audio files. Music is a slow, restrained drone with sparse notes.
+// Every sound here is synthesised in the browser: no audio files. The music itself is composed in music.js.
+import { makeMusic, GENRES } from './music.js?v=12';
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export function makeSound(ctx) {
   const now = () => ctx.currentTime, G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
   const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -12; limit.ratio.value = 6; limit.attack.value = .004; limit.release.value = .2; limit.connect(ctx.destination);
-  const music = G(0, limit), fx = G(1, limit), duck = G(1, music);
+  const music = G(0, limit), fx = G(1, limit), score = makeMusic(ctx, music);
 
   /* noise and a small room echo, built once */
   const noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   const ir = s => { const n = Math.floor(ctx.sampleRate * s), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n; lp += ((Math.random() * 2 - 1) - lp) * (.5 - .38 * k); d[i] = lp * (1 - k) ** 2.6; } } return b; };
-  const hall = ctx.createConvolver(); hall.buffer = ir(2.8); hall.connect(G(.9, duck));
   const room = ctx.createConvolver(); room.buffer = ir(.45); const roomG = G(.35, fx); room.connect(roomG);
 
   /* helpers: a shaped tone and a shaped burst of noise */
@@ -20,28 +20,10 @@ export function makeSound(ctx) {
   const at = p => { const g = G(1); g.connect(room); if (!p) { g.connect(fx); return g; } const n = ctx.createPanner(); n.panningModel = 'equalpower'; n.distanceModel = 'inverse'; n.refDistance = 1.2; n.rolloffFactor = 1.1; n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; g.connect(n).connect(fx); return g; };
 
   /* ---------- music ---------- */
-  const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 240; low.Q.value = .8; low.connect(G(.2, duck)); low.connect(G(.1, hall));
-  let playing = false, nextNote = 0, nextSwell = 0, mood = 0;
-  const startMusic = () => {
-    if (playing) return; playing = true; const t = now();
-    for (const [f, type, v, det] of [[55, 'sawtooth', .2, -5], [55, 'sawtooth', .2, 6], [82.4, 'triangle', .22, 0], [110, 'sine', .2, 3], [36.7, 'sine', .3, 0]]) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(G(v, low)); o.start(t); }
-    for (const [hz, depth, p] of [[.043, 95, low.frequency], [.07, .32, duck.gain]]) { const o = ctx.createOscillator(); o.frequency.value = hz; const g = G(depth); o.connect(g).connect(p); o.start(t); } // slow breathing
-    const w = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = G(.05, duck); w.buffer = noise; w.loop = true; b.type = 'bandpass'; b.frequency.value = 420; b.Q.value = 2.2; w.connect(b).connect(g); w.start(t); const lo = ctx.createOscillator(), lg = G(190); lo.frequency.value = .061; lo.connect(lg).connect(b.frequency); lo.start(t); // winter wind
-    nextNote = t + 4; nextSwell = t + 14;
-  };
-  const NOTES = [220, 261.6, 311.1, 329.6, 440, 466.2, 523.3]; let last = -1;
-  const musicStep = t => {
-    if (!playing) return;
-    if (t > nextNote) { // a lone struck note, left to ring
-      let i; do i = Math.random() * NOTES.length | 0; while (i === last); last = i; const f = NOTES[i] * (mood ? .5 : 1), v = rnd(.05, .09);
-      for (const [m, k, d] of [[1, 1, 4.2], [2.003, .32, 2.4], [3.01, .12, 1.3]]) { tone(hall, 'sine', f * m, f * m, t + .05, v * k * 2.4, .012, d); tone(duck, 'sine', f * m, f * m, t + .05, v * k, .012, d * .8); }
-      nextNote = t + rnd(5, 12);
-    }
-    if (t > nextSwell) { // a close, uneasy pair of bowed tones that rises and fades
-      const f = [110, 123.5, 146.8][Math.random() * 3 | 0]; for (const k of [1, 1.0595, 2]) { const o = ctx.createOscillator(), b = ctx.createBiquadFilter(), g = G(0, hall); o.type = 'sawtooth'; o.frequency.value = f * k * (1 + rnd(-.002, .002)); b.type = 'lowpass'; b.frequency.setValueAtTime(180, t); b.frequency.linearRampToValueAtTime(900, t + 4); b.frequency.linearRampToValueAtTime(180, t + 9); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.055, t + 4); g.gain.linearRampToValueAtTime(0, t + 9); o.connect(b).connect(g); o.start(t); o.stop(t + 9.1); }
-      nextSwell = t + rnd(20, 34);
-    }
-  };
+  // music is a genre id from GENRES, or the older 'on' / 'low' (the suspense music), or false
+  let asked, phones = null, quiet = false, low = false, audible = null;
+  const choose = m => { asked = m; low = m === 'low'; const id = m === 'on' || m === 'low' ? 'ominous' : m; if (id && id !== 'off') score.play(id); else score.stop(); };
+  const musicLevel = (on, slow) => { const v = quiet || !on ? 0 : low ? .24 : .55; if (v === audible) return; audible = v; music.gain.setTargetAtTime(v, now(), slow); };
 
   /* ---------- steps and things ---------- */
   let foot = 0;
@@ -93,12 +75,13 @@ export function makeSound(ctx) {
       return { move(q) { }, stop() { clearTimeout(timer); g.gain.setTargetAtTime(0, now(), .05); setTimeout(() => { S_.forEach(s => { try { s.stop(); } catch { } }); o.disconnect(); }, 400); } };
     },
     map(open) { const t = now(); hiss(at(), 'bandpass', open ? 300 : 900, .8, t, .32, .18, .35, open ? 900 : 260); },
-    logged() { const t = now(); for (const [f, d] of [[196, 0], [293.7, .16]]) { tone(hall, 'sine', f, f, t + d, .22, .01, 2.2); tone(fx, 'sine', f, f, t + d, .1, .01, 1.6); } },
+    logged() { const t = now(); for (const [f, d] of [[196, 0], [293.7, .16]]) { tone(room, 'sine', f, f, t + d, .22, .01, 2.2); tone(fx, 'sine', f, f, t + d, .1, .01, 1.6); } },
     /* ---------- called every frame ---------- */
     ear(p, d) { const l = ctx.listener; if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = d.x; l.forwardY.value = d.y; l.forwardZ.value = d.z; } else { l.setPosition(p.x, p.y, p.z); l.setOrientation(d.x, d.y, d.z, 0, 1, 0); } },
     update(o) { // {music, level, quiet}
-      const t = now(); mood = o.level === 0 ? 1 : 0; if (o.music) startMusic(); musicStep(t);
-      music.gain.setTargetAtTime((o.quiet ? .0 : o.music === 'low' ? .26 : o.music ? .62 : 0), t, o.quiet ? 1.4 : 1); fx.gain.setTargetAtTime(o.sound ? 1.5 : 0, t, .05); roomG.gain.setTargetAtTime(o.level === 0 ? .7 : .35, t, .3);
+      const t = now();
+      if (o.music !== asked) { if (asked === undefined && score.current !== 'off') asked = o.music; else choose(o.music); } // a menu preview holds until the setting changes
+      quiet = !!o.quiet; musicLevel(score.current !== 'off', quiet ? 1.4 : 1); fx.gain.setTargetAtTime(o.sound ? (phones ? 1 : 1.5) : 0, t, .05); roomG.gain.setTargetAtTime(o.level === 0 ? .7 : .35, t, .3);
       if (o.out && !wind) { wind = G(0, fx); const n = ctx.createBufferSource(), b = ctx.createBiquadFilter(), lo = ctx.createOscillator(), lg = G(150), lv = ctx.createOscillator(), la = G(.05), v = G(.11, wind); n.buffer = noise; n.loop = true; b.type = 'bandpass'; b.frequency.value = 340; b.Q.value = .7; n.connect(b).connect(v); lo.frequency.value = .09; lo.connect(lg).connect(b.frequency); lv.frequency.value = .13; lv.connect(la).connect(v.gain); for (const q of [n, lo, lv]) q.start(); }
       if (wind) wind.gain.setTargetAtTime(o.out ? 1 : 0, t, .7); // cold air moving in bare trees
       for (const l of loops) { const near = o.at ? Math.hypot(o.at.x - l.p.x, o.at.z - l.p.z) < l.far && Math.abs(o.at.y - l.p.y) < 2 : false; l.g.gain.setTargetAtTime(near && o.sound ? 1 : 0, t, .4);
@@ -107,5 +90,8 @@ export function makeSound(ctx) {
     /* steady sounds that live in a place */
     place(kind, p, far) { const g = G(0, at(p)), l = { g, p, far, tick: kind === 'clock', next: 0 }; if (kind === 'hum' || kind === 'boiler') { for (const [f, v] of kind === 'hum' ? [[60, .1], [120, .07], [180, .025]] : [[49, .22], [98, .09], [147, .03]]) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(G(v, g)); o.start(); } if (kind === 'boiler') { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(); s.buffer = noise; s.loop = true; b.type = 'lowpass'; b.frequency.value = 260; s.connect(b).connect(G(.22, g)); s.start(); } } loops.push(l); }
   };
+  S.genres = GENRES;
+  S.preview = id => { const was = asked; choose(id); asked = was; quiet = false; musicLevel(score.current !== 'off', .05); }; // heard at once, from the menu
+  S.headphones = on => { phones = !!on; score.headphones(phones); };
   let wind = null; const loops = []; return S;
 }

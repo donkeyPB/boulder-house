@@ -1,5 +1,5 @@
 // The garden, paths and street edge round the house: where you can walk, and what is underfoot. Metres; x runs east, z runs south.
-import { BOX, LAMP } from './outside-data.js?v=11';
+import { BOX, LAMP } from './outside-data.js?v=12';
 export { LAMP };
 const ramp = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a))), PY = 2.115, P0 = 1.4, P1 = 2.83;
 // height of the ground: the same numbers the model is built on (G, TERR, BANK, LOTE in art/ext.py); change both together

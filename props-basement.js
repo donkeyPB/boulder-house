@@ -1,6 +1,6 @@
 // Basement props: ordinary household things only. Storage cellar gets nothing here.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join, mx, mz, LEVEL } from './house.js?v=11';
+import { box, cyl, ball, paint, join, mx, mz, LEVEL } from './house.js?v=12';
 
 const item = (id, name, x, y, h, size, build, info, rotY = 0) => ({ id: 'base-' + id, name, level: 0, x, y, h, rotY, size, build, info });
 // cylinder lying along x or z

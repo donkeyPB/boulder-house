@@ -1,6 +1,6 @@
 // Second and third floor set dressing. All items are ordinary, invented objects.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join, mx, mz, LEVEL, WALL_H, ROOMS, U } from './house.js?v=11';
+import { box, cyl, ball, paint, join, mx, mz, LEVEL, WALL_H, ROOMS, U } from './house.js?v=12';
 
 const b = (w, h, d, x, y, z, c, ry = 0) => box(w, h, d, x, y, z, c, ry);
 const c = (r0, r1, h, x, y, z, col, n = 12) => cyl(r0, r1, h, x, y, z, col, n);
@@ -61,6 +61,27 @@ export const items = [
     b(.03, .012, .012, .052, .072, 0, 0x586e84), b(.012, .045, .012, .064, .05, 0, 0x586e84), b(.03, .012, .012, .05, .028, 0, 0x586e84)]),
   item('third-shoebox-1', 'Shoe box', 3, 228, 377, .83, [.32, .12, .2], 'A plain cardboard shoe box.', () => [
     b(.31, .095, .19, 0, .0475, 0, 0xb4956a), b(.32, .03, .2, 0, .105, 0, 0x9a7d55), b(.08, .04, .004, 0, .05, .097, 0xf0ead6)]),
+  // toys, a small chess set and books that open (fixed things show their page when looked at)
+  ...(() => {
+    const piece = (id, name, dx, dy, col, h, top) => item('i2-' + id, name, 3, 294 + dx, 540 + dy, .762, [.04, h + .03, .04], 'A turned wooden chess piece.', () => [
+      c(.012, .018, .012, 0, .006, 0, col, 12), c(.006, .012, h, 0, .012 + h / 2, 0, col, 10), ...top(h, col)]);
+    const head = (h, col) => [ball(.01, 0, h + .018, 0, col)], cross = (h, col) => [ball(.01, 0, h + .018, 0, col), b(.004, .022, .004, 0, h + .036, 0, col), b(.016, .004, .004, 0, h + .038, 0, col)];
+    const horse = (h, col) => [b(.016, .022, .03, 0, h + .018, .006, col)], crown = (h, col) => [c(.014, .008, .016, 0, h + .018, 0, col, 8)];
+    const dark = 0x3a2418, light = 0xe6d3a8, sq = .0325 * 22.7;
+    const board = { ...item('i2-chessboard', 'Chessboard', 3, 294, 540, .75, [.3, .012, .3], 'A small wooden chessboard, a game left part way through.', () => [b(.3, .008, .3, 0, .004, 0, 0x5b3322),
+      ...Array.from({ length: 64 }, (_, i) => b(.0325, .003, .0325, (i % 8 - 3.5) * .0325, .0095, ((i >> 3) - 3.5) * .0325, (i % 8 + (i >> 3)) % 2 ? dark : light))]), fixed: true };
+    const book = (id, level, x, y, h, col, page, rot = 0) => ({ ...item('i2-' + id, 'Open book', level, x, y, h, [.3, .035, .21], page, () => [
+      b(.3, .008, .21, 0, .004, 0, col), ...[-1, 1].flatMap(k => [b(.138, .016, .198, k * .07, .016, 0, 0xf4efe0),
+        ...Array.from({ length: 9 }, (_, i) => b(i % 4 === 3 ? .07 : .11, .001, .005, k * .07 - (i % 4 === 3 ? .02 : 0), .0247, -.075 + i * .018, 0x6d675c))])], rot), fixed: true });
+    return [board,
+      piece('pawn-1', 'Chess pawn', -1.5 * sq, -.5 * sq, light, .022, head), piece('pawn-2', 'Chess pawn', .5 * sq, 1.5 * sq, light, .022, head), piece('pawn-3', 'Chess pawn', -.5 * sq, -1.5 * sq, dark, .022, head),
+      piece('knight', 'Chess knight', 1.5 * sq, -2.5 * sq, dark, .028, horse), piece('queen', 'Chess queen', 2.5 * sq, 2.5 * sq, light, .045, crown), piece('king', 'Chess king', -2.5 * sq, -3.5 * sq, dark, .05, cross),
+      item('i2-robot', 'Toy robot', 2, 476, 524, 0, [.14, .23, .09], 'A tin toy robot with a wind-up key.', () => [b(.1, .09, .07, 0, .095, 0, 0x8c9aa0), b(.07, .06, .055, 0, .175, 0, 0x8c9aa0), ...[-1, 1].flatMap(k => [b(.03, .05, .04, k * .028, .025, 0, 0x4a5673), b(.022, .085, .03, k * .063, .095, 0, 0xa3362f), ball(.009, k * .017, .182, .03, 0xf2c75c)]), c(.004, .004, .025, 0, .217, 0, 0x2b2422, 6), ball(.008, 0, .233, 0, 0xb8352f)]),
+      item('i2-ball', 'Rubber ball', 2, 458, 535, 0, [.14, .14, .14], 'A red and blue rubber ball.', () => [ball(.07, 0, .07, 0, 0xb8352f), c(.0705, .0705, .022, 0, .07, 0, 0x3f6d8e, 20)]),
+      book('book-garden', 1, 641, 624, .5, 0x3f5d55, 'Open at a page headed “Overwintering bulbs”: Lift them before the ground hardens, brush off the soil and store them in dry sawdust somewhere cool. Look in on them once a month.', .3),
+      book('book-boats', 1, 303, 524, .75, 0x44586b, 'Open at a page headed “Knots for small boats”: The round turn and two half hitches will hold a dinghy to a ring through any ordinary tide, and comes undone when you want it to.', -.15),
+      book('book-story', 2, 486, 546, .45, 0x7a2f2b, 'Open at a story: “The lighthouse keeper’s cat counted the ships each evening. One night there was one more than usual, small and green, with a lantern shaped like a pear.”', .1)];
+  })(),
   // the big storage shelves in the dressing room: everything can be taken down and looked at
   item('store-suitcase', 'Suitcase', 3, 222, 377, .025, [.6, .2, .4], 'A brown travel case. Empty, with a blank luggage tag.', () => [b(.6, .18, .4, 0, .1, 0, 0x6a4026), b(.1, .03, .03, 0, .1, .21, 0x3a2418), b(.05, .19, .404, -.18, .1, 0, 0x3a2418), b(.05, .19, .404, .18, .1, 0, 0x3a2418)]),
   item('store-picnic', 'Picnic basket', 3, 243.5, 377, .025, [.42, .32, .28], 'A wicker picnic basket with a folding handle.', () => [b(.42, .2, .28, 0, .1, 0, 0xa9793f), b(.43, .02, .29, 0, .21, 0, 0x8a5f30), b(.02, .1, .02, -.2, .26, 0, 0x8a5f30), b(.02, .1, .02, .2, .26, 0, 0x8a5f30), b(.42, .02, .02, 0, .31, 0, 0x8a5f30)]),
