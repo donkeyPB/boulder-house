@@ -1,6 +1,6 @@
 // Prints, traces and entry points from the record. Positions are approximate; anything you can't carry is marked `fixed`.
 import * as THREE from 'three';
-import { box, cyl, paint, join } from './house.js?v=10';
+import { box, cyl, paint, join } from './house.js?v=11';
 
 const COURT = { name: 'U.S. District Court (N.D. Ga.), 2003 ruling, via Justia', url: 'https://law.justia.com/cases/federal/district-courts/FSupp2/253/1323/2567726/' };
 const AE = { name: 'A&E', url: 'https://www.aetv.com/articles/jonbenet-ramsey-case-evidence' };

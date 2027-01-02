@@ -1,6 +1,6 @@
 // Basement props: ordinary household things only. Storage cellar gets nothing here.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join, mx, mz, LEVEL } from './house.js?v=10';
+import { box, cyl, ball, paint, join, mx, mz, LEVEL } from './house.js?v=11';
 
 const item = (id, name, x, y, h, size, build, info, rotY = 0) => ({ id: 'base-' + id, name, level: 0, x, y, h, rotY, size, build, info });
 // cylinder lying along x or z
@@ -13,18 +13,18 @@ const rod = (r, len, x, y, z, col, axis = 'x', n = 10) => {
 const arch = (r, t, x, y, z, col, sy = 1) => paint(new THREE.TorusGeometry(r, t, 5, 12, Math.PI).scale(1, sy, 1).translate(x, y, z), col, .9);
 
 export const items = [
-  item('toolbox', 'Toolbox', 465, 580, .45, [.42, .24, .2], () => join([
+  item('toolbox', 'Toolbox', 465, 580, .417, [.42, .24, .2], () => join([
     box(.42, .15, .2, 0, .075, 0, 0xa8362c), box(.43, .03, .21, 0, .165, 0, 0x8e2c24),
     arch(.09, .01, 0, .178, 0, 0x2b2b2b, .55),
     box(.04, .04, .012, -.12, .14, .105, 0xc8c8c2), box(.04, .04, .012, .12, .14, .105, 0xc8c8c2)
   ]), 'A red metal toolbox with its lid latched.'),
 
-  item('paint-can', 'Paint can', 486, 582, .35, [.2, .24, .2], () => join([
+  item('paint-can', 'Paint can', 486, 582, .326, [.2, .24, .2], () => join([
     cyl(.095, .095, .19, 0, .095, 0, 0xb9bcba, 16), cyl(.097, .097, .09, 0, .095, 0, 0xe6dfc8, 16),
     cyl(.1, .1, .012, 0, .194, 0, 0x9a9e9c, 16), arch(.097, .004, 0, .15, 0, 0x6f7270, .9)
   ]), 'A part-used can of house paint with the lid pressed on.'),
 
-  item('train-engine', 'Toy train engine', 580, 560.9, .86, [.22, .12, .07], () => join([
+  item('train-engine', 'Toy train engine', 580, 560.9, .831, [.22, .12, .07], () => join([
     box(.22, .02, .065, 0, .025, 0, 0x222426),
     ...[-.07, 0, .07].flatMap(x => [-.035, .035].map(z => rod(.018, .008, x, .018, z, 0x151616, 'z'))),
     rod(.028, .13, .03, .063, 0, 0x2f4a3c), box(.07, .07, .062, -.07, .07, 0, 0x8e2c24),
@@ -89,7 +89,7 @@ export const items = [
     cyl(.036, .044, .03, 0, .228, 0, 0xc8c8c2), cyl(.04, .04, .06, 0, .272, 0, 0x8e2c24)
   ]), 'A vacuum flask with a screw-on cup.'),
 
-  item('shoebox', 'Shoebox', 420, 465, .5, [.34, .13, .2], () => join([
+  item('shoebox', 'Shoebox', 420, 465, .464, [.34, .13, .2], () => join([
     box(.32, .1, .185, 0, .05, 0, 0xa88a50), box(.34, .032, .2, 0, .114, 0, 0x8a6f42),
     box(.11, .05, .004, .05, .05, .095, 0xe9e4d6)
   ]), 'A shoebox kept for spare bits and pieces.', .2),

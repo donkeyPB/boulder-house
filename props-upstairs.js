@@ -1,6 +1,6 @@
 // Second and third floor set dressing. All items are ordinary, invented objects.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join, mx, mz, LEVEL, WALL_H, ROOMS, U } from './house.js?v=10';
+import { box, cyl, ball, paint, join, mx, mz, LEVEL, WALL_H, ROOMS, U } from './house.js?v=11';
 
 const b = (w, h, d, x, y, z, c, ry = 0) => box(w, h, d, x, y, z, c, ry);
 const c = (r0, r1, h, x, y, z, col, n = 12) => cyl(r0, r1, h, x, y, z, col, n);
@@ -15,7 +15,7 @@ const item = (id, name, level, x, y, h, size, info, build, rotY = 0) => ({ id, n
 export const items = [
   item('second-books-1', 'Stack of books', 2, 632, 583, .85, [.17, .1, .12], 'Three plain clothbound books.', () => [
     b(.17, .035, .12, 0, .0175, 0, 0x7b3b32), b(.16, .03, .115, 0, .05, 0, 0x3f5d55), b(.15, .035, .11, 0, .0825, 0, 0xb99a5b)]),
-  item('second-plane-1', 'Model plane', 2, 667, 499, .56, [.3, .1, .26], 'A small painted model airplane.', () => [
+  item('second-plane-1', 'Model plane', 2, 667, 499, .538, [.3, .1, .26], 'A small painted model airplane.', () => [
     rod(.025, .26, 0, .05, 0, 0xd8d5cc, 'x'), b(.07, .012, .26, .02, .05, 0, 0x3a5f8a), b(.04, .008, .1, -.11, .058, 0, 0x3a5f8a),
     b(.04, .05, .008, -.11, .085, 0, 0xb8352f), rod(.008, .012, .137, .05, 0, 0x333333, 'x'), b(.004, .09, .012, .146, .05, 0, 0x5b4636),
     b(.02, .03, .08, .04, .015, 0, 0x333333)]),
@@ -27,7 +27,7 @@ export const items = [
     rod(.017, .014, .04, .05, .056, 0x2b2422, 'z'), rod(.017, .014, .095, .05, .056, 0x2b2422, 'z')]),
   item('third-brush-1', 'Hairbrush', 3, 514, 580, .85, [.22, .05, .07], 'A wooden hairbrush.', () => [
     b(.1, .02, .065, .05, .03, 0, 0x7a5236), b(.11, .016, .025, -.055, .03, 0, 0x7a5236), b(.085, .02, .05, .05, .01, 0, 0x2b2422)]),
-  item('second-soap-1', 'Soap dish', 2, 542.5, 465.5, .82, [.09, .04, .12], 'A dish with a bar of soap.', () => [
+  item('second-soap-1', 'Soap dish', 2, 541, 461.2, .82, [.09, .04, .12], 'A dish with a bar of soap.', () => [
     b(.09, .015, .12, 0, .0075, 0, 0x9fc0c4), b(.055, .025, .08, 0, .027, 0, 0xf2e6c4)]),
   item('second-towel-1', 'Folded towel', 2, 540, 418, .8, [.3, .07, .112], 'A neatly folded bath towel.', () => [
     b(.3, .035, .11, 0, .0175, 0, 0xd9e2e0), b(.29, .035, .105, 0, .052, 0, 0xc9d6d4), b(.04, .002, .107, .09, .07, 0, 0x6f9296)]),
@@ -39,9 +39,9 @@ export const items = [
   item('second-globe-1', 'Desk globe', 2, 505, 580, 1.1, [.2, .27, .2], 'A small globe on a stand.', () => [
     c(.06, .07, .02, 0, .01, 0, 0x6b5a3c), c(.008, .008, .07, 0, .055, 0, 0x6b5a3c, 8), ball(.09, 0, .175, 0, 0x4a7f9c),
     b(.06, .05, .012, .02, .2, .082, 0x7f9a62), b(.012, .06, .05, -.082, .16, .01, 0x7f9a62)]),
-  item('second-plant-1', 'Potted plant', 2, 434, 422, 1, [.18, .24, .18], 'A leafy plant in a clay pot.', () => [
+  item('second-plant-1', 'Potted plant', 2, 426.8, 422, 1, [.18, .24, .18], 'A leafy plant in a clay pot.', () => [
     c(.065, .045, .1, 0, .05, 0, 0xa8603f), ball(.06, 0, .15, 0, 0x3f6b45), ball(.042, .045, .175, .01, 0x4d7a50), ball(.042, -.04, .19, -.01, 0x568557)]),
-  item('second-soapbox-1', 'Box of laundry soap', 2, 290, 310, .95, [.18, .24, .115], 'A plain box of laundry soap with no brand.', () => [
+  item('second-soapbox-1', 'Box of laundry soap', 2, 290, 310, .939, [.18, .24, .115], 'A plain box of laundry soap with no brand.', () => [
     b(.18, .24, .09, 0, .12, 0, 0x6f93b0), b(.13, .08, .004, 0, .13, .047, 0xf0ead6), c(.022, .022, .004, -.03, .2, .047, 0xd8b04a, 8)]),
   item('second-keepsake-1', 'Jewelry box', 2, 190, 388, .85, [.16, .1, .11], 'A small wooden jewelry box.', () => [
     b(.16, .07, .11, 0, .035, 0, 0x5b3322), b(.17, .025, .12, 0, .0825, 0, 0x6b3f2a), b(.02, .02, .006, 0, .06, .058, 0xd8b04a)]),
@@ -60,7 +60,26 @@ export const items = [
     c(.042, .038, .095, 0, .0475, 0, 0x586e84, 14), c(.034, .034, .003, 0, .096, 0, 0x3a281c, 14),
     b(.03, .012, .012, .052, .072, 0, 0x586e84), b(.012, .045, .012, .064, .05, 0, 0x586e84), b(.03, .012, .012, .05, .028, 0, 0x586e84)]),
   item('third-shoebox-1', 'Shoe box', 3, 228, 377, .83, [.32, .12, .2], 'A plain cardboard shoe box.', () => [
-    b(.31, .095, .19, 0, .0475, 0, 0xb4956a), b(.32, .03, .2, 0, .105, 0, 0x9a7d55), b(.08, .04, .004, 0, .05, .097, 0xf0ead6)])
+    b(.31, .095, .19, 0, .0475, 0, 0xb4956a), b(.32, .03, .2, 0, .105, 0, 0x9a7d55), b(.08, .04, .004, 0, .05, .097, 0xf0ead6)]),
+  // the big storage shelves in the dressing room: everything can be taken down and looked at
+  item('store-suitcase', 'Suitcase', 3, 222, 377, .025, [.6, .2, .4], 'A brown travel case. Empty, with a blank luggage tag.', () => [b(.6, .18, .4, 0, .1, 0, 0x6a4026), b(.1, .03, .03, 0, .1, .21, 0x3a2418), b(.05, .19, .404, -.18, .1, 0, 0x3a2418), b(.05, .19, .404, .18, .1, 0, 0x3a2418)]),
+  item('store-picnic', 'Picnic basket', 3, 243.5, 377, .025, [.42, .32, .28], 'A wicker picnic basket with a folding handle.', () => [b(.42, .2, .28, 0, .1, 0, 0xa9793f), b(.43, .02, .29, 0, .21, 0, 0x8a5f30), b(.02, .1, .02, -.2, .26, 0, 0x8a5f30), b(.02, .1, .02, .2, .26, 0, 0x8a5f30), b(.42, .02, .02, 0, .31, 0, 0x8a5f30)]),
+  item('store-train', 'Boxed toy train', 3, 259, 377, .025, [.4, .1, .26], 'A boxed toy train set with made-up cover art.', () => [b(.4, .09, .26, 0, .045, 0, 0xa8322b), b(.34, .004, .2, 0, .092, 0, 0xe8dcb4), b(.2, .004, .06, 0, .095, .02, 0x2f5d7c)]),
+  item('store-gift-red', 'Wrapped gift', 3, 216, 377, .425, [.3, .2, .22], 'A gift still in red paper. The tag is blank.', () => [b(.3, .17, .22, 0, .085, 0, 0xa3262a), b(.304, .174, .03, 0, .085, 0, 0xd9b45a), b(.03, .174, .224, 0, .085, 0, 0xd9b45a), b(.07, .04, .05, 0, .19, 0, 0xd9b45a)]),
+  item('store-gift-green', 'Wrapped gift', 3, 227, 377, .425, [.2, .28, .2], 'A tall gift in green paper with a red bow.', () => [b(.2, .24, .2, 0, .12, 0, 0x1f5a3a), b(.204, .244, .03, 0, .12, 0, 0xb0221c), b(.03, .244, .204, 0, .12, 0, 0xb0221c), b(.07, .04, .05, 0, .26, 0, 0xb0221c)]),
+  item('store-wrap', 'Rolls of gift wrap', 3, 241.5, 377, .425, [.72, .12, .14], 'Part-used rolls of Christmas paper held with a rubber band.', () => [rod(.03, .72, 0, .03, -.032, 0xa3262a, 'x'), rod(.03, .7, 0, .03, .032, 0x1f5a3a, 'x'), rod(.03, .71, .01, .086, 0, 0xd9b45a, 'x')]),
+  item('store-ornaments', 'Box of ornaments', 3, 259.5, 377, .425, [.32, .11, .24], 'Spare tree ornaments in a divided box.', () => [b(.32, .07, .24, 0, .035, 0, 0xb08c5c), ...[-.1, 0, .1].flatMap((x, i) => [-.05, .05].map((z, k) => ball(.04, x, .075, z, [0xb21f1f, 0xd0a03a, 0x1f5a3a][(i + k) % 3])))]),
+  item('store-hatbox', 'Hat box', 3, 215.5, 377, .825, [.32, .2, .32], 'A round striped hat box.', () => [c(.15, .15, .17, 0, .085, 0, 0xe8ddd0, 20), c(.16, .16, .045, 0, .178, 0, 0xb5677a, 20)]),
+  item('store-camera', 'Film camera', 3, 241, 377, .825, [.15, .11, .1], 'A 35 mm film camera. There is no film inside.', () => [b(.145, .09, .05, 0, .045, 0, 0x1c1d1f), b(.145, .022, .05, 0, .09, 0, 0xb9bcbc), rod(.033, .05, 0, .045, .05, 0x111213, 'z')]),
+  item('store-album', 'Photo album', 3, 250, 377, .825, [.3, .05, .3], 'A padded photo album. These pages are blank.', () => [b(.3, .045, .29, 0, .0225, 0, 0x6a2430), b(.285, .034, .294, .008, .0225, 0, 0xefe8d6), b(.2, .003, .03, 0, .047, 0, 0xc9a24a)]),
+  item('store-binoculars', 'Binoculars', 3, 260, 377, .825, [.18, .08, .15], 'A pair of field binoculars.', () => [rod(.03, .14, -.045, .035, 0, 0x1f2122, 'z'), rod(.03, .14, .045, .035, 0, 0x1f2122, 'z'), b(.06, .02, .05, 0, .04, 0, 0x2b2d2e)]),
+  item('store-sweaters', 'Folded sweaters', 3, 216, 377, 1.225, [.36, .22, .3], 'Three folded winter sweaters.', () => [b(.36, .07, .3, 0, .035, 0, 0x2f4a66), b(.35, .07, .29, 0, .105, 0, 0xe9e0d0), b(.34, .07, .29, 0, .175, 0, 0x7a2f2b)]),
+  item('store-blanket', 'Plaid blanket', 3, 231, 377, 1.225, [.44, .16, .34], 'A folded wool blanket.', () => [b(.44, .15, .34, 0, .075, 0, 0x8a2b2a), b(.06, .152, .344, -.1, .075, 0, 0x1f3a2c), b(.06, .152, .344, .1, .075, 0, 0x1f3a2c)]),
+  item('store-puzzle', 'Jigsaw puzzle', 3, 246.5, 377, 1.225, [.36, .06, .26], 'A jigsaw puzzle of a lakeside cabin.', () => [b(.36, .055, .26, 0, .0275, 0, 0x2f5f72), b(.33, .003, .23, 0, .057, 0, 0x9fc0a4)]),
+  item('store-thermos', 'Thermos flask', 3, 260, 377, 1.225, [.1, .3, .1], 'A steel flask with a cup lid.', () => [c(.045, .045, .24, 0, .12, 0, 0x2f5a46, 18), c(.04, .046, .06, 0, .27, 0, 0xb9bfc0, 18)]),
+  item('store-racket', 'Tennis racket', 3, 222, 377, 1.625, [.68, .04, .28], 'A tennis racket with a worn grip.', () => [rod(.016, .34, .18, .02, 0, 0x3a2418, 'x'), ...Array.from({ length: 20 }, (_, i) => { const a = i / 20 * Math.PI * 2; return b(.045, .02, .02, -.17 + Math.cos(a) * .16, .02, Math.sin(a) * .125, 0x8a3a2a, -a + Math.PI / 2); }), b(.3, .004, .003, -.17, .02, 0, 0xe9e4d6), b(.003, .004, .24, -.17, .02, 0, 0xe9e4d6)]),
+  item('store-bear', 'Stuffed bear', 3, 243, 377, 1.625, [.24, .34, .22], 'An old stuffed bear, kept but no longer played with.', () => [ball(.1, 0, .1, 0, 0x9a6a3c), ball(.075, 0, .24, 0, 0x9a6a3c), ball(.03, 0, .225, .065, 0xc99a68), ball(.028, -.06, .3, 0, 0x9a6a3c), ball(.028, .06, .3, 0, 0x9a6a3c), ball(.045, -.07, .04, .08, 0x9a6a3c), ball(.045, .07, .04, .08, 0x9a6a3c)]),
+  item('store-skates', 'Ice skates', 3, 258, 377, 1.625, [.26, .24, .3], 'A pair of white ice skates tied by the laces.', () => [-1, 1].flatMap(s => [b(.08, .07, .25, s * .06, .065, 0, 0xefece4), b(.075, .15, .09, s * .06, .15, -.075, 0xefece4), b(.006, .03, .27, s * .06, .015, 0, 0xb9bfc0)])),
 ];
 
 export function dress(add) {
@@ -90,7 +109,7 @@ export function dress(add) {
     add(2, cyl(.08, .09, .025, X, Y + .012, Z, 0xbfb4a2)); add(2, cyl(.015, .015, .24, X, Y + .14, Z, 0xbfb4a2, 8)); add(2, cyl(.09, .14, .18, X, Y + .34, Z, 0xf3e6c8)); }
 
   // mirrors: flat pale panels (level, plan x, y, centre height, width, height, faces along x)
-  for (const [l, x, y, h, w, t, alongX] of [[2, 540, 473.2, 1.45, .35, .6, false], [3, 245.1, 440, 1.45, .7, .7, true], [3, 326.9, 420, 1.45, .45, .6, true], [3, 514, 585.1, 1.45, .8, .75, false]]) {
+  for (const [l, x, y, h, w, t, alongX] of [[2, 546.2, 455, 1.5, .45, .6, true], [3, 245.1, 440, 1.45, .7, .7, true], [3, 326.9, 420, 1.45, .45, .6, true], [3, 514, 585.1, 1.45, .8, .75, false]]) {
     q(l, x, y, h, alongX ? .02 : w + .05, t + .05, alongX ? w + .05 : .02, 0x8a7458);
     q(l, x + (alongX ? (x > 300 ? 1 : -1) * off(.012) : 0), y + (alongX ? 0 : -off(.012)), h, alongX ? .008 : w, t, alongX ? w : .008, 0xd5e2e8);
   }

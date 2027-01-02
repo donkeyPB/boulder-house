@@ -1,6 +1,6 @@
 // Kitchen and breakfast room evidence. Position and look are approximate.
 import * as THREE from 'three';
-import { box, cyl, ball, paint, join } from './house.js?v=10';
+import { box, cyl, ball, paint, join } from './house.js?v=11';
 
 const bowl = () => {
   // one profile, outside then inside, so the bowl is open at the top

@@ -1,6 +1,6 @@
 // Basement evidence: the suitcase under the Hobby room's west window. Position and look are approximate.
 import * as THREE from 'three';
-import { box, paint, join } from './house.js?v=10';
+import { box, paint, join } from './house.js?v=11';
 
 const handle = () => paint(new THREE.TorusGeometry(.075, .012, 6, 12, Math.PI).scale(1, .6, 1).translate(0, .47, 0), 0x22252a, .9);
 
